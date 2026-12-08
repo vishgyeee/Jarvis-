@@ -14,6 +14,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import java.net.NetworkInterface
 
 class AdvancedToolsActivity : Activity() {
@@ -113,7 +115,12 @@ class AdvancedToolsActivity : Activity() {
     }
 
     private fun digitalTwin() {
-        val prefs = getSharedPreferences("digital_twin_sim", MODE_PRIVATE)
+        val prefs = EncryptedSharedPreferences.create(
+            this, "jarvis_secure",
+            MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
         val profile = EditText(this).apply { hint = "Your own goals/preferences (optional)"; setText(prefs.getString("profile", "")) }
         val question = EditText(this).apply { hint = "What-if question" }
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(profile); addView(question) }
