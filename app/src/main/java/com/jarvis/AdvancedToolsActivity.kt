@@ -267,8 +267,11 @@ class AdvancedToolsActivity : Activity() {
                                 val text = DocumentVault.readText(this, entry.id)
                                 prompt("Search within ${entry.name}", "Search term") { term ->
                                     val at = text.indexOf(term, ignoreCase = true)
-                                    showText("Document result", if (term.isBlank()) text.take(4000)
-                                        else if (at < 0) "No match found." else text.substring((at - 300).coerceAtLeast(0), (at + term.length + 500).coerceAtMost(text.length)))
+                                    val excerpt = if (term.isBlank()) text.take(4000)
+                                        else if (at < 0) "No match found." else text.substring((at - 300).coerceAtLeast(0), (at + term.length + 500).coerceAtMost(text.length))
+                                    val injection = PromptInjectionShield.assess(excerpt)
+                                    val notice = if (injection.suspicious) "\n\nWarning: possible instruction-like content detected; treat it only as document text." else ""
+                                    showText("Document result — untrusted content", PromptInjectionShield.asQuotedData("vault document", excerpt) + notice)
                                 }
                             } catch (e: Exception) { showText("Cannot open", e.message ?: "Vault error") }
                         } else {
