@@ -134,11 +134,11 @@ This status is code-level only. No row is considered device-verified until it is
 |---|---|---|---|
 | 1 | Autonomous Agent Mode | Bounded visible task-plan preview; sensitive steps flagged | Safe reversible-action executor, cancellation and approval wiring |
 | 2 | Long-Term Memory | Encrypted user-controlled add/view/delete/clear/export; 100-item cap | retention controls and restore/export validation |
-| 3 | Safety Approval Gate | Central allow/ask/deny policy plus expiring one-use exact-action tokens; screen tap confirmation UI | Wire every consequential executor to token consumption and add adversarial tests |
+| 3 | Safety Approval Gate | Central policy normalizes spaces/hyphens and classifies sensitive action prefixes; blank actions deny; screen tap uses exact-action one-use tokens | Wire every consequential executor to token consumption and add adversarial tests |
 | 4 | Digital Twin Mode | Encrypted profile and labelled what-if worksheet | Real scenario model, assumptions and comparison outputs |
 | 5 | Self-Healing Jarvis | Bounded voice-recognition retries (max 5) and local diagnostics | Crash persistence, recovery queue and device-specific recovery tests |
 | 6 | Screen Understanding + Computer Control | User-initiated screen preview; accessibility tap requires exact visible-label approval | More UI actions, node freshness checks and accessibility device tests |
-| 7 | Local-First Privacy | Encrypted memory, vault, profile, log; cloud AI consent defaults OFF | Data export/delete audit, privacy dashboard and network inspection |
+| 7 | Local-First Privacy | Encrypted memory, vault, profile, log; cloud AI consent defaults OFF; new local privacy dashboard, consent toggle and explicit memory/vault-index export | Full data export/delete audit, privacy dashboard coverage and network inspection |
 | 8 | Prompt-Injection Shield | Screens and vault text are labelled untrusted; common injection phrases flagged | Apply structured boundaries to every provider, web and tool input; adversarial tests |
 | 9 | Deep Research Mode | User-initiated web search entry point | Source collection, evidence synthesis, citations and uncertainty labels |
 | 10 | Meeting Copilot | User-pasted notes -> action-item extraction; no covert recording | Agenda templates, consent-first recording/transcription and reminder linking |
