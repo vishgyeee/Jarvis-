@@ -57,7 +57,7 @@ object SafetyCenter {
             "control_vehicle", "share_document", "accessibility_tap"
         )
         return protectedActions.any { normalized == it || normalized.startsWith("$it:") ||
-            normalized.startsWith("$it_") }
+            normalized.startsWith("${it}_") }
     }
 
     fun evaluate(context: Context, action: String): Decision {
