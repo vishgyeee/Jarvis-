@@ -6,6 +6,50 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AdvancedFeatureEngineTest {
+    @Test fun agentAllowsOnlyExplicitReversibleAppNavigationActions() {
+        assertEquals("OPEN_CALENDAR", AdvancedFeatureEngine.supportedReversibleAction(" Open Calendar "))
+        assertEquals("OPEN_SETTINGS", AdvancedFeatureEngine.supportedReversibleAction("settings kholo"))
+        assertEquals("OPEN_CLOCK", AdvancedFeatureEngine.supportedReversibleAction("open alarm"))
+        assertEquals(null, AdvancedFeatureEngine.supportedReversibleAction("send message"))
+        assertEquals(null, AdvancedFeatureEngine.supportedReversibleAction("delete files"))
+        assertEquals(null, AdvancedFeatureEngine.supportedReversibleAction("search the web"))
+    }
+
+    @Test fun agentPlanMarksUnsupportedAndSensitiveStepsAsNonRunnable() {
+        val steps = AdvancedFeatureEngine.planTask("open calendar then send message then search web")
+        assertEquals("OPEN_CALENDAR", steps[0].actionKey)
+        assertTrue(steps[1].approvalRequired)
+        assertEquals(null, steps[1].actionKey)
+        assertEquals(null, steps[2].actionKey)
+    }
+
+    @Test fun longTermMemoryNormalizesAndRejectsDuplicates() {
+        assertEquals("My school is nearby", LongTermMemoryPolicy.cleanFact("  My   school\\n is nearby "))
+        assertTrue(LongTermMemoryPolicy.canAdd(listOf("Favourite colour is blue"), "I like cricket"))
+        assertFalse(LongTermMemoryPolicy.canAdd(listOf("Favourite colour is blue"), " favourite COLOUR is blue "))
+        assertFalse(LongTermMemoryPolicy.canAdd(emptyList(), "   "))
+    }
+
+    @Test fun longTermMemoryUpdateRejectsInvalidIndexAndDuplicate() {
+        val existing = listOf("first fact", "second fact")
+        assertEquals(listOf("first fact", "updated"), LongTermMemoryPolicy.update(existing, 1, " updated "))
+        assertEquals(null, LongTermMemoryPolicy.update(existing, 9, "new"))
+        assertEquals(null, LongTermMemoryPolicy.update(existing, 1, "first fact"))
+    }
+
+    @Test fun longTermMemoryImportSkipsDuplicatesAndCapsRetention() {
+        val imported = LongTermMemoryPolicy.importLines(listOf("keep me"), "keep me\\nNew fact\\nnew FACT\\nAnother")
+        assertEquals(listOf("keep me", "New fact", "Another"), imported)
+        val capped = LongTermMemoryPolicy.importLines(emptyList(), (1..105).joinToString("\\n") { "fact $it" })
+        assertEquals(100, capped.size)
+        assertEquals("fact 6", capped.first())
+        assertEquals("fact 105", capped.last())
+    }
+
+    @Test fun longTermMemoryExportIsOneCleanFactPerLine() {
+        assertEquals("one\\ntwo", LongTermMemoryPolicy.exportLines(listOf(" one ", "two")))
+    }
+
     @Test fun genericAccessibilityTapAlwaysRequiresApproval() {
         assertTrue(SafetyCenter.requiresApproval("accessibility_tap"))
         assertTrue(SafetyCenter.requiresApproval("accessibility_tap:Open settings"))
