@@ -48,16 +48,22 @@ object SafetyCenter {
     }
 
     internal fun requiresApproval(action: String): Boolean {
+        // Normalize punctuation and whitespace so variants such as
+        // "send-message:contact", "SEND MESSAGE" and "send_message" share one policy.
         val normalized = action.trim().lowercase()
-            .replace(" ", "_").replace("-", "_")
+            .replace(Regex("[^a-z0-9]+"), "_")
+            .trim('_')
         if (normalized.isBlank()) return true
         val protectedActions = listOf(
-            "send_message", "send_email", "place_call", "delete_file", "write_file",
-            "github_merge", "publish_release", "purchase", "trade", "unlock_door",
-            "control_vehicle", "share_document", "accessibility_tap"
+            "send_message", "send_sms", "send_whatsapp", "send_email", "place_call",
+            "delete_file", "delete_account", "write_file", "upload_file", "share_file",
+            "share_document", "share_location", "grant_permission", "revoke_permission",
+            "install_app", "uninstall_app", "execute_shell", "remote_access",
+            "github_merge", "publish_release", "purchase", "pay", "transfer_funds",
+            "trade", "unlock_door", "control_vehicle", "factory_reset",
+            "accessibility_tap"
         )
-        return protectedActions.any { normalized == it || normalized.startsWith("$it:") ||
-            normalized.startsWith("${it}_") }
+        return protectedActions.any { normalized == it || normalized.startsWith("${it}_") }
     }
 
     fun evaluate(context: Context, action: String): Decision {
