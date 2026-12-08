@@ -47,13 +47,13 @@ object SafetyCenter {
         record(context, if (allowed) "CLOUD_AI_CONSENT_ON" else "CLOUD_AI_CONSENT_OFF")
     }
 
-    private fun requiresApproval(action: String): Boolean {
+    internal fun requiresApproval(action: String): Boolean {
         val normalized = action.lowercase()
         return normalized in setOf(
             "send_message", "send_email", "place_call", "delete_file", "write_file",
             "github_merge", "publish_release", "purchase", "trade", "unlock_door",
             "control_vehicle", "share_document"
-        ) || normalized.startsWith("accessibility_tap:")
+        ) || normalized == "accessibility_tap" || normalized.startsWith("accessibility_tap:")
     }
 
     fun evaluate(context: Context, action: String): Decision {
