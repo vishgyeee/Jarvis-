@@ -365,6 +365,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun requestBackgroundListening() {
+        if (SafetyCenter.isKillSwitchActive(this)) {
+            statusView.text = "Emergency stop active hai. Pehle Jarvis ko dobara chalu karo."
+            return
+        }
         val needed = mutableListOf(Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= 33) {
             needed.add(Manifest.permission.POST_NOTIFICATIONS)
@@ -380,6 +384,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun startBackgroundListening() {
+        if (SafetyCenter.isKillSwitchActive(this)) {
+            statusView.text = "Emergency stop active hai. Pehle Jarvis ko dobara chalu karo."
+            return
+        }
         try {
             val intent = Intent(this, JarvisService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -437,6 +445,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun startListening() {
+        if (SafetyCenter.isKillSwitchActive(this)) {
+            statusView.text = "Emergency stop active hai. Pehle Jarvis ko dobara chalu karo."
+            return
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
