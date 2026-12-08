@@ -54,7 +54,7 @@ This file records the requested product scope. It is a roadmap, not a claim that
 
 ## 9. Advanced features requested on 2026-12-08
 
-The full requirements, safety boundaries, phased plan and acceptance checks for these 20 requested features are tracked in [ADVANCED_FEATURES_SPEC.md](ADVANCED_FEATURES_SPEC.md). They are **planned**, not implemented or verified yet:
+The full requirements, safety boundaries, phased plan and acceptance checks for these 20 requested features are tracked in [ADVANCED_FEATURES_SPEC.md](ADVANCED_FEATURES_SPEC.md). Initial foundation code for several areas is present on the integration branch, but the 20-feature suite is **not complete or device-verified**. The numbered list is the full target scope:
 1. Autonomous Agent Mode
 2. Long-Term Memory
 3. Safety Approval Gate
@@ -121,7 +121,7 @@ Status key: **Implemented in code** means a code path exists; it does not mean v
 | Prompt-injection shield | Initial prompt boundary added | System instructions treat user text and external content as untrusted; robust structured isolation and adversarial testing remain. |
 | Accessibility tap gate | Blocked pending approval workflow | Arbitrary screen taps are denied until exact-action approval UI is implemented. |
 
-The Phase A foundation and reminder reboot-recovery integration are present in code on the integration branch. Automated build and target-phone tests are still pending; CI build success alone does not verify reboot behavior.
+The Phase A foundation and reminder reboot-recovery integration are present in code on the integration branch. Automated CI has passed for earlier commits; every new commit must pass its own run. CI build success alone does not verify reboot behavior. Continue tracking each feature as partial until its acceptance criteria and device checks are met.
 
 ## Current repository baseline (reviewed)
 The existing Android project has a basic activity, a command engine, an accessibility service, a foreground speech service, provider API calls, and a GitHub Actions debug-APK workflow. Several roadmap items are not implemented yet. Do not describe them as completed until code and device tests verify them.
