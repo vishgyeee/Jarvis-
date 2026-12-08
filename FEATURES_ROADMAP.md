@@ -52,5 +52,37 @@ This file records the requested product scope. It is a roadmap, not a claim that
 - Network/battery-aware operation and graceful recovery from errors.
 - Automated debug build and CI checks; test on a real Android device before release.
 
+## Implementation status (updated 2026-12-08)
+
+Status key: **Implemented in code** means a code path exists; it does not mean verified on every phone. **Partial** means the feature needs more work. **Planned** means it is not implemented yet.
+
+| Area | Current status | Notes |
+|---|---|---|
+| Push-to-talk speech | Partial | Android SpeechRecognizer; device language/service support affects results. |
+| Background wake phrase | Partial | Foreground microphone service; not a dedicated always-on low-power wake-word engine. |
+| Stop voice command | Implemented in code | "Ruko", "रुको" and "stop" are handled in the background service; interruption timing still needs device testing. |
+| Hindi/English selection | Partial | Selectable speech language; robust Hinglish and automatic language switching remain. |
+| Text-to-speech | Partial | Android TTS with Hindi locale; voice selection, emotion and interruption polish remain. |
+| Basic phone commands | Implemented in code | Torch, volume, timer, alarm list, time/date, dialer, app launch, YouTube/search/Maps and selected system settings. |
+| Accessibility commands | Partial | Back/home/recents, scroll, read screen and tap visible text; requires user-enabled Accessibility and device testing. |
+| Message / WhatsApp draft | Added in code | Opens a draft/composer only; user reviews and sends manually. |
+| Email draft | Added in code | Opens an email draft; user reviews and sends manually. |
+| Calendar event draft | Added in code | Opens a calendar insertion screen; user confirms date/time and saves. |
+| News / weather shortcuts | Added in code | Opens online information pages; no in-app live data integration yet. |
+| Camera / gallery shortcuts | Added in code | Opens installed apps; object/text recognition is still planned. |
+| AI provider chat | Partial | Provider API calls exist; model IDs, provider errors, quotas, privacy and backend key protection need review. |
+| Persistent conversation memory | Partial | Optional encrypted local chat history; preference learning and memory controls need more work. |
+| Routines / multi-step actions | Planned | Not implemented yet. |
+| Smart-home / car / PC integration | Planned | Requires compatible authenticated services and companion software. |
+| Reminders, meetings and booking integrations | Partial / planned | Android alarm/calendar entry points exist; reminders and external service integrations remain. |
+| Offline AI / low-battery mode | Planned | Basic offline commands and a real low-power wake-word engine are not yet implemented. |
+| CI debug APK | Implemented in CI | Latest workflow run for commit `ef6ce5b` succeeded; newer commits must pass their own run. |
+| Real-device release testing | Not verified | Must be tested on the target phone before calling the app release-ready. |
+
+### Safety and confirmation rules
+- Never silently send SMS, WhatsApp messages or emails; show a draft and let the user review/send.
+- Do not place calls, make purchases, execute trades, unlock doors or control a vehicle without a clear confirmation and a supported integration.
+- Keep API keys out of source control. Encrypted local preferences help protect stored values but do not make keys impossible to extract from a running/decompiled app.
+
 ## Current repository baseline (reviewed)
 The existing Android project has a basic activity, a command engine, an accessibility service, a foreground speech service, provider API calls, and a GitHub Actions debug-APK workflow. Several roadmap items are not implemented yet. Do not describe them as completed until code and device tests verify them.
