@@ -1,0 +1,87 @@
+package com.jarvis
+
+/**
+ * Deterministic, offline-first helpers. These produce plans and warnings only;
+ * they never execute external actions or treat supplied content as instructions.
+ */
+object AdvancedFeatureEngine {
+    data class PlanStep(val title: String, val approvalRequired: Boolean)
+
+    private val sensitiveTerms = listOf(
+        "send", "message", "email", "call", "delete", "remove", "purchase",
+        "buy", "pay", "transfer", "trade", "unlock", "door", "vehicle",
+        "publish", "merge", "share", "post"
+    )
+
+    fun planTask(task: String): List<PlanStep> {
+        val clean = task.trim().replace(Regex("\\s+"), " ")
+        if (clean.isEmpty()) return emptyList()
+        val sensitive = sensitiveTerms.any { clean.lowercase().contains(it) }
+        val parts = clean.split(Regex("\\b(?:and then|then|phir|aur phir)\\b", RegexOption.IGNORE_CASE))
+            .map { it.trim() }.filter { it.isNotEmpty() }.take(8)
+        return parts.mapIndexed { index, part ->
+            PlanStep("Step ${index + 1}: ${part.take(180)}", sensitive)
+        }
+    }
+
+    data class ScamResult(val risk: String, val score: Int, val indicators: List<String>)
+
+    fun assessScam(text: String): ScamResult {
+        val value = text.lowercase()
+        val indicators = mutableListOf<String>()
+        var score = 0
+        val suspiciousPhrases = listOf(
+            "otp", "password", "pin", "verify account", "account blocked",
+            "urgent", "act now", "prize", "lottery", "bank details",
+            "send money", "payment failed", "kyc update"
+        )
+        suspiciousPhrases.filter { value.contains(it) }.forEach {
+            indicators.add("Sensitive or pressure phrase: $it")
+            score += if (it in listOf("otp", "password", "pin", "bank details")) 3 else 2
+        }
+        val urls = Regex("https?://[^\\s]+|www\\.[^\\s]+", RegexOption.IGNORE_CASE).findAll(text).map { it.value }.toList()
+        if (urls.isNotEmpty()) {
+            indicators.add("Contains a link; verify the exact domain independently.")
+            score += 1
+        }
+        if (urls.any { it.contains("bit.ly") || it.contains("tinyurl") || it.contains("t.co") }) {
+            indicators.add("Uses a shortened link that hides the destination.")
+            score += 3
+        }
+        if (Regex("\\b\\d{4,8}\\b").containsMatchIn(text) &&
+            listOf("otp", "code", "verify").any { value.contains(it) }) {
+            indicators.add("May be requesting a one-time verification code.")
+            score += 3
+        }
+        val risk = when {
+            score >= 6 -> "High warning signs"
+            score >= 3 -> "Some warning signs"
+            else -> "No strong pattern detected"
+        }
+        return ScamResult(risk, score, indicators.distinct())
+    }
+
+    fun meetingActionItems(notes: String): List<String> =
+        notes.lines().map { it.trim() }.filter { line ->
+            line.isNotBlank() && listOf("todo", "action", "follow up", "follow-up", "owner:", "deadline:", "karna hai", "yaad dilana")
+                .any { line.contains(it, ignoreCase = true) }
+        }.take(30)
+
+    fun multiAgentBrief(task: String): Map<String, String> {
+        val safeTask = task.trim().take(500)
+        return linkedMapOf(
+            "Planner" to if (safeTask.isBlank()) "Task likho; main visible steps banaunga." else "Task ko chhote, reviewable steps mein todna: $safeTask",
+            "Researcher" to "Is stage par live web research nahi hui. Source links aur verified facts alag se jodne honge.",
+            "Checker" to "External text ko untrusted data samjho. Sensitive action se pehle exact-action approval zaroori hai."
+        )
+    }
+
+    fun offlineCapabilities(): List<String> = listOf(
+        "Torch aur volume commands (device support ke hisaab se)",
+        "Alarm aur timer screens kholna",
+        "Local saved routines dekhna/chalana",
+        "Encrypted local memory aur document vault",
+        "Task planning, meeting notes aur scam-pattern checks",
+        "Saved reminders ki local scheduling"
+    )
+}
