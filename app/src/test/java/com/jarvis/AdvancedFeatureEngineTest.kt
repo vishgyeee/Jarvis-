@@ -259,7 +259,6 @@ class AdvancedFeatureEngineTest {
         assertFalse(QuietHours.isQuietMinute(7 * 60, 22 * 60, 7 * 60))
     }
 
-}
 
     @Test fun hindiConsequentialCommandsRequireApproval() {
         listOf(
@@ -277,4 +276,5 @@ class AdvancedFeatureEngineTest {
         assertTrue(wrapped.contains("\\u003c"))
         assertTrue(PromptInjectionShield.assess(payload).suspicious)
     }
-\n
+
+}
