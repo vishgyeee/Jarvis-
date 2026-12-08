@@ -114,7 +114,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(title)
         root.addView(scroll, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val languageButton = Button(this).apply {
+            text = "Bhasha: Hindi"
+            setOnClickListener {
+                hindi = !hindi
+                text = if (hindi) "Bhasha: Hindi" else "Language: English"
+                statusView.text = if (hindi) "Ab Hindi speech recognition chalu hai." else "English speech recognition is now active."
+            }
+        }
+
         root.addView(providerButton)
+        root.addView(languageButton)
         root.addView(keyBox)
         root.addView(saveButton)
         root.addView(micButton)
@@ -187,8 +197,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (text.isNullOrBlank()) {
                 statusView.text = "Kuch sunai nahi diya. Dobara bolo."
             } else {
-                statusView.text = "Aap: $text"
-                handleOrAsk(text)
+                if (text.equals("ruko", ignoreCase = true) ||
+                    text.equals("रुको", ignoreCase = true) ||
+                    text.equals("stop", ignoreCase = true)) {
+                    tts?.stop()
+                    statusView.text = "Theek hai, bolna rok diya."
+                } else {
+                    statusView.text = "Aap: $text"
+                    handleOrAsk(text)
+                }
             }
         }
     }
