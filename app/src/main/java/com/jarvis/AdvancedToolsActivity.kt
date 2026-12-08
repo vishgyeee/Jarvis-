@@ -362,13 +362,13 @@ class AdvancedToolsActivity : Activity() {
                 return@prompt
             }
             val allRunnable = steps.all { !it.approvalRequired && it.actionKey != null }
-            val details = steps.joinToString("\\n") { step ->
+            val details = steps.joinToString("\n") { step ->
                 step.title + when {
                     step.approvalRequired -> " [APPROVAL REQUIRED — NOT RUN]"
                     step.actionKey != null -> " [SUPPORTED SAFE ACTION]"
                     else -> " [UNSUPPORTED — NOT RUN]"
                 }
-            } + "\\n\\nOnly reversible app-opening actions from Jarvis's allowlist can run. External, destructive, financial, communication and access-control steps are never auto-run."
+            } + "\n\nOnly reversible app-opening actions from Jarvis's allowlist can run. External, destructive, financial, communication and access-control steps are never auto-run."
             val dialog = AlertDialog.Builder(this)
                 .setTitle("Autonomous Agent — plan preview")
                 .setMessage(details)
