@@ -25,6 +25,12 @@ object QuietHours {
         SafetyCenter.record(context, if (enabled) "QUIET_HOURS_ENABLED" else "QUIET_HOURS_DISABLED")
     }
 
+    internal fun isQuietMinute(minute: Int, start: Int, end: Int): Boolean {
+        if (minute !in 0..1439 || start !in 0..1439 || end !in 0..1439 || start == end) return false
+        return if (start < end) minute >= start && minute < end
+            else minute >= start || minute < end
+    }
+
     fun nextAllowedTime(context: Context, nowMillis: Long): Long? {
         if (!isEnabled(context)) return null
         val p = prefs(context)
@@ -32,8 +38,7 @@ object QuietHours {
         val end = p.getInt("quiet_hours_end", 7 * 60)
         val now = Calendar.getInstance().apply { timeInMillis = nowMillis }
         val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-        val quiet = if (start < end) minute >= start && minute < end
-            else minute >= start || minute < end
+        val quiet = isQuietMinute(minute, start, end)
         if (!quiet) return null
         val target = now.clone() as Calendar
         target.set(Calendar.HOUR_OF_DAY, end / 60)
