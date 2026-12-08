@@ -354,7 +354,7 @@ class CommandEngine(
             return
         }
         val multiplier = when {
-            unit.startsWith("hour") || unit == "ghanta" -> 60_000L
+            unit.startsWith("hour") || unit == "ghanta" -> 3_600_000L
             unit.startsWith("sec") -> 1_000L
             else -> 60_000L
         }
