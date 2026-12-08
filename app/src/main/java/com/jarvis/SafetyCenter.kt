@@ -5,6 +5,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 /**
  * Central trust controls for Jarvis.
@@ -18,6 +19,7 @@ object SafetyCenter {
     private const val KEY_CLOUD_AI = "allow_cloud_ai"
     private const val KEY_ACTIVITY_LOG = "activity_log"
     private const val MAX_LOG_ENTRIES = 100
+    private const val KEY_APPROVALS = "one_time_action_approvals"
 
     private fun prefs(context: Context) = EncryptedSharedPreferences.create(
         context,
@@ -31,7 +33,9 @@ object SafetyCenter {
         prefs(context).getBoolean(KEY_KILL_SWITCH, false)
 
     fun setKillSwitch(context: Context, active: Boolean) {
-        prefs(context).edit().putBoolean(KEY_KILL_SWITCH, active).apply()
+        val editor = prefs(context).edit().putBoolean(KEY_KILL_SWITCH, active)
+        if (active) editor.remove(KEY_APPROVALS)
+        editor.apply()
         record(context, if (active) "KILL_SWITCH_ON" else "KILL_SWITCH_OFF")
     }
 
@@ -43,15 +47,50 @@ object SafetyCenter {
         record(context, if (allowed) "CLOUD_AI_CONSENT_ON" else "CLOUD_AI_CONSENT_OFF")
     }
 
+    private fun requiresApproval(action: String): Boolean {
+        val normalized = action.lowercase()
+        return normalized in setOf(
+            "send_message", "send_email", "place_call", "delete_file", "write_file",
+            "github_merge", "publish_release", "purchase", "trade", "unlock_door",
+            "control_vehicle", "share_document"
+        ) || normalized.startsWith("accessibility_tap:")
+    }
+
     fun evaluate(context: Context, action: String): Decision {
         if (isKillSwitchActive(context)) return Decision.DENY
-        return when (action.lowercase()) {
-            "send_message", "send_email", "place_call", "accessibility_tap",
-            "delete_file", "write_file", "github_merge", "publish_release",
-            "purchase", "trade", "unlock_door", "control_vehicle" ->
-                Decision.REQUIRE_APPROVAL
-            else -> Decision.ALLOW
+        return if (requiresApproval(action)) Decision.REQUIRE_APPROVAL else Decision.ALLOW
+    }
+
+    fun issueOneTimeApproval(context: Context, exactAction: String, userConfirmed: Boolean): String? {
+        if (!userConfirmed || exactAction.isBlank() ||
+            evaluate(context, exactAction) != Decision.REQUIRE_APPROVAL) return null
+        val token = UUID.randomUUID().toString()
+        val approvals = try { JSONArray(prefs(context).getString(KEY_APPROVALS, "[]") ?: "[]") }
+            catch (_: Exception) { JSONArray() }
+        approvals.put(JSONObject().put("action", exactAction).put("token", token)
+            .put("expires", System.currentTimeMillis() + 60_000L))
+        while (approvals.length() > 20) approvals.remove(0)
+        prefs(context).edit().putString(KEY_APPROVALS, approvals.toString()).apply()
+        record(context, "EXACT_ACTION_APPROVAL_ISSUED")
+        return token
+    }
+
+    fun consumeOneTimeApproval(context: Context, exactAction: String, token: String): Boolean {
+        if (isKillSwitchActive(context) || exactAction.isBlank() || token.isBlank()) return false
+        val approvals = try { JSONArray(prefs(context).getString(KEY_APPROVALS, "[]") ?: "[]") }
+            catch (_: Exception) { JSONArray() }
+        var accepted = false
+        val now = System.currentTimeMillis()
+        for (i in approvals.length() - 1 downTo 0) {
+            val item = approvals.optJSONObject(i) ?: continue
+            val match = item.optString("action") == exactAction &&
+                item.optString("token") == token && item.optLong("expires") >= now
+            if (match && !accepted) accepted = true
+            if (match || item.optLong("expires") < now) approvals.remove(i)
         }
+        prefs(context).edit().putString(KEY_APPROVALS, approvals.toString()).apply()
+        if (accepted) record(context, "EXACT_ACTION_APPROVAL_CONSUMED")
+        return accepted
     }
 
     fun record(context: Context, event: String) {
