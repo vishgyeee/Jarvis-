@@ -50,9 +50,13 @@ object LongTermMemory {
 
     @Synchronized fun importText(context: Context, text: String): Int {
         val current = all(context)
+        val incoming = text.lineSequence().map(LongTermMemoryPolicy::cleanFact)
+            .filter(String::isNotBlank).distinctBy { it.lowercase() }
+        val added = incoming.count { fact ->
+            current.none { it.equals(fact, ignoreCase = true) }
+        }
         val updated = LongTermMemoryPolicy.importLines(current, text)
-        val added = updated.size - current.size
-        if (added > 0) {
+        if (updated != current) {
             prefs(context).edit().putString(KEY, JSONArray(updated).toString()).apply()
             SafetyCenter.record(context, "LONG_TERM_MEMORY_IMPORTED")
         }
