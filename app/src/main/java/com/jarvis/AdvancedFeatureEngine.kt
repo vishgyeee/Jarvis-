@@ -37,6 +37,21 @@ object AdvancedFeatureEngine {
         }
     }
 
+    data class RoutineDraft(val alarm: Boolean, val news: Boolean, val calendar: Boolean) {
+        fun hasSteps(): Boolean = alarm || news || calendar
+    }
+
+    fun parseVoiceRoutine(spoken: String): RoutineDraft? {
+        val value = spoken.lowercase()
+        val draft = RoutineDraft(
+            alarm = value.contains("alarm") || value.contains("अलार्म"),
+            news = value.contains("news") || value.contains("न्यूज़") || value.contains("समाचार"),
+            calendar = value.contains("calendar") || value.contains("कैलेंडर") ||
+                value.contains("meeting") || value.contains("मीटिंग")
+        )
+        return draft.takeIf { it.hasSteps() }
+    }
+
     data class ScamResult(val risk: String, val score: Int, val indicators: List<String>)
 
     fun assessScam(text: String): ScamResult {
