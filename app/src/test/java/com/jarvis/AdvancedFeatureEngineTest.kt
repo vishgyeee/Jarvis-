@@ -77,6 +77,14 @@ class AdvancedFeatureEngineTest {
         assertFalse(result.indicators.isEmpty())
     }
 
+    @Test fun scamGuardRecognizesHindiOtpAndUrgencyPhrases() {
+        val result = AdvancedFeatureEngine.assessScam(
+            "तुरंत पैसे भेजें, अपना ओटीपी बताएं और खाता बंद हो जाएगा"
+        )
+        assertTrue(result.score >= 6)
+        assertEquals("High warning signs", result.risk)
+    }
+
     @Test fun meetingActionItemsAreExtracted() {
         val items = AdvancedFeatureEngine.meetingActionItems(
             "Discussed budget\nTODO: send draft\nOwner: Ravi\nMeeting ended"
