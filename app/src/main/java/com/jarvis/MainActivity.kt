@@ -196,6 +196,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
 
+        val routineButton = Button(this).apply {
+            text = "Apni Routine banao"
+            setOnClickListener { showRoutineBuilder() }
+        }
+
         val speechRateButton = Button(this).apply {
             text = "Awaaz ki speed: " + speechRateName()
             setOnClickListener {
@@ -215,6 +220,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(languageButton)
         root.addView(styleButton)
         root.addView(speechRateButton)
+        root.addView(routineButton)
         root.addView(memoryToggle)
         val clearMemoryButton = Button(this).apply {
             text = "Saved chat memory clear karo"
@@ -241,6 +247,59 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         engine = CommandEngine(this, tts) { reply ->
             statusView.text = statusView.text.toString() + "\n\nJarvis: " + reply
         }
+    }
+
+
+    private fun showRoutineBuilder() {
+        val nameInput = EditText(this).apply {
+            hint = "Routine ka naam (jaise Study Time)"
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+        }
+        val alarm = CheckBox(this).apply { text = "Alarm list kholo"; setTextColor(Color.WHITE) }
+        val news = CheckBox(this).apply { text = "Google News kholo"; setTextColor(Color.WHITE) }
+        val calendar = CheckBox(this).apply { text = "Calendar planning draft kholo"; setTextColor(Color.WHITE) }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(40, 12, 40, 12)
+            addView(nameInput)
+            addView(alarm)
+            addView(news)
+            addView(calendar)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Nayi Routine banao")
+            .setMessage("Naam likho aur jo steps chahiye select karo.")
+            .setView(content)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val name = nameInput.text.toString().trim()
+                if (name.isBlank() || !(alarm.isChecked || news.isChecked || calendar.isChecked)) {
+                    statusView.text = "Routine save karne ke liye naam aur kam se kam ek step chuno."
+                    return@setPositiveButton
+                }
+                val prefs = securePrefs()
+                val routines = try {
+                    JSONArray(prefs.getString("custom_routines", "[]") ?: "[]")
+                } catch (_: Exception) { JSONArray() }
+                val item = JSONObject()
+                    .put("name", name)
+                    .put("alarm", alarm.isChecked)
+                    .put("news", news.isChecked)
+                    .put("calendar", calendar.isChecked)
+                var replaced = false
+                for (i in 0 until routines.length()) {
+                    if (routines.optJSONObject(i)?.optString("name")?.equals(name, true) == true) {
+                        routines.put(i, item)
+                        replaced = true
+                        break
+                    }
+                }
+                if (!replaced) routines.put(item)
+                prefs.edit().putString("custom_routines", routines.toString()).apply()
+                statusView.text = "Routine saved: " + name + ". Voice command: Jarvis, routine " + name + " chalao."
+            }
+            .show()
     }
 
     private fun requestBackgroundListening() {
@@ -394,7 +453,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "टॉर्च", "टाइमर", "कॉल", "यूट्यूब", "खोलो",
             "message", "मैसेज", "संदेश", "sms", "व्हाट्सएप", "ईमेल", "email",
             "calendar", "कैलेंडर", "meeting", "मीटिंग", "weather", "मौसम",
-            "news", "न्यूज़", "समाचार", "camera", "कैमरा", "gallery", "गैलरी"
+            "news", "न्यूज़", "समाचार", "camera", "कैमरा", "gallery", "गैलरी",
+            "subah", "सुबह", "morning", "routine", "रूटीन", "setup", "सेटअप"
         )
         if (knownWords.any { t.contains(it) }) {
             engine.handle(raw)
