@@ -248,6 +248,7 @@ class AdvancedToolsActivity : Activity() {
         val labels = facts.mapIndexed { i, fact -> "${i + 1}. $fact" }.toMutableList()
         labels.add("Add a memory")
         labels.add("Export memories to clipboard")
+        labels.add("Import memories from text")
         labels.add("Clear all memories")
         AlertDialog.Builder(this).setTitle("Encrypted local memory")
             .setItems(labels.toTypedArray()) { _, index ->
@@ -262,27 +263,45 @@ class AdvancedToolsActivity : Activity() {
                                 .setNegativeButton("Cancel", null)
                                 .setPositiveButton("Save") { _, _ ->
                                     val saved = LongTermMemory.update(this, index, input.text.toString())
-                                    Toast.makeText(this, if (saved) "Memory updated" else "Memory not changed", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(this, if (saved) "Memory updated" else "Invalid or duplicate memory", Toast.LENGTH_SHORT).show()
+                                    memoryMenu()
                                 }.show()
                         }
                         .setPositiveButton("Delete") { _, _ -> LongTermMemory.remove(this, index); memoryMenu() }.show()
                     index == facts.size -> prompt("Add memory", "Only add a fact you want saved") {
                         val added = LongTermMemory.add(this, it)
                         Toast.makeText(this, if (added) "Memory saved" else "Empty/already saved", Toast.LENGTH_SHORT).show()
+                        memoryMenu()
                     }
                     index == facts.size + 1 -> {
+                        val export = LongTermMemory.exportText(this)
                         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Jarvis memories", facts.joinToString(System.lineSeparator())))
-                        Toast.makeText(this, "Memories copied to clipboard", Toast.LENGTH_LONG).show()
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Jarvis memories", export))
+                        Toast.makeText(this, "Memories copied. Clipboard may be visible to other apps.", Toast.LENGTH_LONG).show()
                         SafetyCenter.record(this, "LONG_TERM_MEMORY_EXPORTED")
+                    }
+                    index == facts.size + 2 -> {
+                        val input = EditText(this).apply {
+                            hint = "Paste one memory per line"
+                            minLines = 4
+                            gravity = android.view.Gravity.TOP
+                        }
+                        AlertDialog.Builder(this).setTitle("Import memories")
+                            .setMessage("Only import text you trust. Duplicate entries are skipped; at most 100 memories are kept.")
+                            .setView(input)
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Import") { _, _ ->
+                                val added = LongTermMemory.importText(this, input.text.toString())
+                                showText("Memory import", "$added new memory item(s) imported.")
+                                memoryMenu()
+                            }.show()
                     }
                     else -> AlertDialog.Builder(this).setMessage("Delete all saved long-term memories?")
                         .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Delete") { _, _ -> LongTermMemory.clear(this); Toast.makeText(this, "Memory cleared", Toast.LENGTH_SHORT).show() }.show()
+                        .setPositiveButton("Delete") { _, _ -> LongTermMemory.clear(this); Toast.makeText(this, "Memory cleared", Toast.LENGTH_SHORT).show(); memoryMenu() }.show()
                 }
             }.setNegativeButton("Close", null).show()
     }
-
     private fun digitalTwin() {
         val prefs = EncryptedSharedPreferences.create(
             this, "jarvis_secure",
