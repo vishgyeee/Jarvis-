@@ -354,7 +354,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     .put("calendar", calendar.isChecked)
                 var replaced = false
                 for (i in 0 until routines.length()) {
-                    if (routines.optJSONObject(i)?.optString("name")?.equals(name, true) == true) {
+                    if (routines.optJSONObject(i)?.optString("name")?.equals(name, true) == true ||
+                        routines.optJSONObject(i)?.optString("name")?.equals(existing?.optString("name"), true) == true) {
                         routines.put(i, item)
                         replaced = true
                         break
