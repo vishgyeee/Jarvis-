@@ -60,7 +60,7 @@ object LongTermMemory {
             prefs(context).edit().putString(KEY, JSONArray(updated).toString()).apply()
             SafetyCenter.record(context, "LONG_TERM_MEMORY_IMPORTED")
         }
-        return added
+        return minOf(added, LongTermMemoryPolicy.MAX_ITEMS)
     }
 
     @Synchronized fun exportText(context: Context): String =
