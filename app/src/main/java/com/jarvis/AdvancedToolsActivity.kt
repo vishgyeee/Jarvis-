@@ -101,18 +101,15 @@ class AdvancedToolsActivity : Activity() {
     }
 
     private fun reviewVoiceRoutine(spoken: String) {
-        val value = spoken.lowercase(java.util.Locale.ROOT)
-        val alarm = listOf("alarm", "अलार्म").any { value.contains(it) }
-        val news = listOf("news", "न्यूज़", "समाचार").any { value.contains(it) }
-        val calendar = listOf("calendar", "कैलेंडर", "meeting", "मीटिंग").any { value.contains(it) }
-        if (!(alarm || news || calendar)) {
+        val draft = AdvancedFeatureEngine.parseVoiceRoutine(spoken)
+        if (draft == null) {
             showText("Routine preview", "Supported steps nahi mile. Alarm, news ya calendar ka naam lekar dobara bolo.")
             return
         }
         val steps = listOfNotNull(
-            if (alarm) "Alarm list kholna" else null,
-            if (news) "Google News kholna" else null,
-            if (calendar) "Calendar planning draft kholna" else null
+            if (draft.alarm) "Alarm list kholna" else null,
+            if (draft.news) "Google News kholna" else null,
+            if (draft.calendar) "Calendar planning draft kholna" else null
         )
         val nameInput = EditText(this).apply { hint = "Routine ka naam"; setText("Voice Routine") }
         val layout = LinearLayout(this).apply {
@@ -131,7 +128,7 @@ class AdvancedToolsActivity : Activity() {
                     showText("Not saved", "Routine ka naam likho.")
                     return@setPositiveButton
                 }
-                saveVoiceRoutine(name, alarm, news, calendar)
+                saveVoiceRoutine(name, draft.alarm, draft.news, draft.calendar)
             }.show()
     }
 
