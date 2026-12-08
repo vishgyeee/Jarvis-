@@ -59,6 +59,7 @@ class AdvancedToolsActivity : Activity() {
         }
         addButton(content, "Voice Workflow Builder: speak a routine") { startVoiceRoutineDraft() }
         addButton(content, "Quiet Hours: toggle 22:00–07:00") { quietHoursMenu() }
+        addButton(content, "Customize Quiet Hours") { customizeQuietHours() }
         addButton(content, "Clear activity log") {
             AlertDialog.Builder(this).setMessage("Clear the local activity log?")
                 .setNegativeButton("Cancel", null)
@@ -356,6 +357,25 @@ class AdvancedToolsActivity : Activity() {
                 QuietHours.set(this, !enabled, 22 * 60, 7 * 60)
                 showText("Quiet hours", if (enabled) "Quiet hours turned off." else "Quiet hours enabled. Reminder notifications will be deferred during this window.")
             }.show()
+    }
+
+    private fun customizeQuietHours() {
+        val savedStart = QuietHours.startMinute(this)
+        val savedEnd = QuietHours.endMinute(this)
+        android.app.TimePickerDialog(this, { _, startHour, startMinute ->
+            val start = startHour * 60 + startMinute
+            android.app.TimePickerDialog(this, { _, endHour, endMinute ->
+                val end = endHour * 60 + endMinute
+                if (start == end) {
+                    showText("Quiet hours", "Start aur end time alag hone chahiye.")
+                } else {
+                    QuietHours.set(this, true, start, end)
+                    showText("Quiet hours saved",
+                        "Quiet hours ON: %02d:%02d se %02d:%02d tak. Is dauran local reminders defer honge."
+                            .format(startHour, startMinute, endHour, endMinute))
+                }
+            }, savedEnd / 60, savedEnd % 60, true).show()
+        }, savedStart / 60, savedStart % 60, true).show()
     }
 
     private fun diagnostics() {
