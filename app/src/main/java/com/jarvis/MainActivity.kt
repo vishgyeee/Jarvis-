@@ -2,6 +2,7 @@ package com.jarvis
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -16,10 +17,13 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
@@ -34,9 +38,17 @@ import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
-    private val SYSTEM = "Tum Jarvis ho, Iron Man jaisa smart aur respectful voice assistant. " +
-        "User ko 'Boss' bolo. Hinglish ya Hindi mein chhote, saaf jawab do (2-3 vaakya). " +
-        "Emoji, bullets aur markdown mat use karo."
+
+    private fun systemPrompt(): String {
+        val style = when (responseStyle) {
+            1 -> "Jawab bahut chhota aur seedha do; zaroori baat pehle batao."
+            2 -> "Jawab ko detail mein, aasaan steps aur examples ke saath samjhao."
+            else -> "Jawab 2-3 saaf vaakyon mein do; zaroorat par chhote steps batao."
+        }
+        return "Tum Jarvis ho, ek smart aur respectful voice assistant. " +
+            "User ko Boss bolo. Hindi, English ya Hinglish mein user ki bhasha ke hisaab se jawab do. " +
+            style + " Emoji aur markdown ka istemal mat karo."
+    }
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -44,17 +56,32 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var statusView: TextView
     private lateinit var engine: CommandEngine
     private lateinit var providerButton: Button
+    private lateinit var listeningButton: Button
+    private var backgroundListening = false
+    private var saveMemory = false
     private val client = OkHttpClient()
     private val history = JSONArray()
     private var hindi = true
+    private var responseStyle = 0 // 0 = balanced, 1 = concise, 2 = detailed
     // 0 = Claude, 1 = Gemini, 2 = OpenRouter
     private var provider = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
-        val prefs = getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+        val prefs = securePrefs()
         provider = prefs.getInt("provider", 0)
+        saveMemory = prefs.getBoolean("save_memory", false)
+        hindi = prefs.getBoolean("hindi", true)
+        responseStyle = prefs.getInt("response_style", 0).coerceIn(0, 2)
+        if (saveMemory) {
+            try {
+                val saved = JSONArray(prefs.getString("chat_history", "[]") ?: "[]")
+                for (i in 0 until saved.length()) history.put(saved.getJSONObject(i))
+            } catch (_: Exception) {
+                prefs.edit().remove("chat_history").apply()
+            }
+        }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -105,24 +132,152 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
 
+        val memoryToggle = CheckBox(this).apply {
+            text = "Chat memory save karo"
+            setTextColor(Color.WHITE)
+            isChecked = saveMemory
+            setOnCheckedChangeListener { _, enabled ->
+                saveMemory = enabled
+                prefs.edit().putBoolean("save_memory", enabled).apply()
+                if (enabled) {
+                    saveHistory()
+                    statusView.text = "Chat memory is device par save hogi."
+                } else {
+                    prefs.edit().remove("chat_history").apply()
+                    while (history.length() > 0) history.remove(0)
+                    statusView.text = "Saved chat memory hata di gayi."
+                }
+            }
+        }
+
         val micButton = Button(this).apply {
             text = "🎤  Bolo"
             textSize = 20f
             setOnClickListener { startListening() }
         }
 
+        listeningButton = Button(this).apply {
+            text = "Background listening: OFF"
+            setOnClickListener {
+                if (backgroundListening) {
+                    stopService(Intent(this@MainActivity, JarvisService::class.java))
+                    backgroundListening = false
+                    text = "Background listening: OFF"
+                    statusView.text = "Background listening band kar di."
+                } else {
+                    requestBackgroundListening()
+                }
+            }
+        }
+
         root.addView(title)
         root.addView(scroll, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val languageButton = Button(this).apply {
+            text = if (hindi) "Bhasha: Hindi" else "Language: English"
+            setOnClickListener {
+                hindi = !hindi
+                prefs.edit().putBoolean("hindi", hindi).apply()
+                if (ttsReady) applyTtsLanguage()
+                text = if (hindi) "Bhasha: Hindi" else "Language: English"
+                statusView.text = if (hindi) "Ab Hindi speech recognition chalu hai." else "English speech recognition is now active."
+            }
+        }
+
+        val styleButton = Button(this).apply {
+            text = "Jawab ka style: " + responseStyleName()
+            setOnClickListener {
+                responseStyle = (responseStyle + 1) % 3
+                prefs.edit().putInt("response_style", responseStyle).apply()
+                text = "Jawab ka style: " + responseStyleName()
+                statusView.text = "Jarvis ka jawab dene ka style badal diya: " + responseStyleName()
+            }
+        }
+
         root.addView(providerButton)
+        root.addView(languageButton)
+        root.addView(styleButton)
+        root.addView(memoryToggle)
+        val clearMemoryButton = Button(this).apply {
+            text = "Saved chat memory clear karo"
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Chat memory clear karein?")
+                    .setMessage("Saved chat history is device se permanently clear ho jayegi. API keys aur baaki settings nahi hatengi.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Clear") { _, _ ->
+                        while (history.length() > 0) history.remove(0)
+                        prefs.edit().remove("chat_history").apply()
+                        statusView.text = "Saved chat memory clear kar di gayi."
+                    }
+                    .show()
+            }
+        }
+        root.addView(clearMemoryButton)
         root.addView(keyBox)
         root.addView(saveButton)
         root.addView(micButton)
+        root.addView(listeningButton)
         setContentView(root)
 
         engine = CommandEngine(this, tts) { reply ->
             statusView.text = statusView.text.toString() + "\n\nJarvis: " + reply
         }
+    }
+
+    private fun requestBackgroundListening() {
+        val needed = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= 33) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val missing = needed.filter {
+            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            requestPermissions(missing.toTypedArray(), 2)
+            return
+        }
+        startBackgroundListening()
+    }
+
+    private fun startBackgroundListening() {
+        try {
+            val intent = Intent(this, JarvisService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+            backgroundListening = true
+            listeningButton.text = "Background listening: ON"
+            statusView.text = "Background listening chalu hai. Band karne ke liye button ya notification ka Stop dabao."
+        } catch (e: Exception) {
+            backgroundListening = false
+            listeningButton.text = "Background listening: OFF"
+            statusView.text = "Listening start nahi hui: ${e.message}"
+        }
+    }
+
+    private fun saveHistory() {
+        if (!saveMemory) return
+        securePrefs()
+            .edit()
+            .putString("chat_history", history.toString())
+            .apply()
+    }
+
+    private fun securePrefs() = EncryptedSharedPreferences.create(
+        this,
+        "jarvis_secure",
+        MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+    )
+
+    private fun responseStyleName(): String = when (responseStyle) {
+        1 -> "Short"
+        2 -> "Detailed"
+        else -> "Balanced"
     }
 
     private fun providerName(): String = when (provider) {
@@ -132,7 +287,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun currentKey(): String {
-        val prefs = getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+        val prefs = securePrefs()
         return prefs.getString("key_$provider", "") ?: ""
     }
 
@@ -166,6 +321,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (requestCode == 1 && grantResults.isNotEmpty() &&
             grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             startListening()
+        } else if (requestCode == 2) {
+            val audioGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+            if (audioGranted) startBackgroundListening()
+            else statusView.text = "Background listening ke liye microphone permission zaroori hai."
         }
     }
 
@@ -187,8 +347,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (text.isNullOrBlank()) {
                 statusView.text = "Kuch sunai nahi diya. Dobara bolo."
             } else {
-                statusView.text = "Aap: $text"
-                handleOrAsk(text)
+                if (text.equals("ruko", ignoreCase = true) ||
+                    text.equals("रुको", ignoreCase = true) ||
+                    text.equals("stop", ignoreCase = true)) {
+                    tts?.stop()
+                    statusView.text = "Theek hai, bolna rok diya."
+                } else {
+                    statusView.text = "Aap: $text"
+                    handleOrAsk(text)
+                }
             }
         }
     }
@@ -200,7 +367,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "torch", "volume", "timer", "alarm", "kitne baje", "time", "tarikh",
             "call", "youtube", "maps", "raasta", "wifi", "bluetooth", "kholo",
             "chalu karo", "search", "google", "kaun ho", "namaste", "व्हाट्सएप",
-            "टॉर्च", "टाइमर", "कॉल", "यूट्यूब", "खोलो"
+            "टॉर्च", "टाइमर", "कॉल", "यूट्यूब", "खोलो",
+            "message", "मैसेज", "संदेश", "sms", "व्हाट्सएप", "ईमेल", "email",
+            "calendar", "कैलेंडर", "meeting", "मीटिंग", "weather", "मौसम",
+            "news", "न्यूज़", "समाचार", "camera", "कैमरा", "gallery", "गैलरी"
         )
         if (knownWords.any { t.contains(it) }) {
             engine.handle(raw)
@@ -220,7 +390,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         statusView.text = statusView.text.toString() + "\n\nJarvis soch raha hai..."
 
         history.put(JSONObject().put("role", "user").put("content", userText))
-        while (history.length() > 20) { history.remove(0); history.remove(0) }
+        while (history.length() > 20) history.remove(0)
+        saveHistory()
 
         when (provider) {
             0 -> askClaude(userText, key)
@@ -231,12 +402,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun say(reply: String) {
         history.put(JSONObject().put("role", "assistant").put("content", reply))
+        while (history.length() > 20) history.remove(0)
+        saveHistory()
         statusView.text = statusView.text.toString() + "\n\nJarvis: " + reply
         tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
     }
 
     private fun showError(msg: String) {
         if (history.length() > 0) history.remove(history.length() - 1)
+        saveHistory()
         statusView.text = statusView.text.toString() + "\n\n$msg"
     }
 
@@ -245,7 +419,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val body = JSONObject()
             .put("model", "claude-opus-5-5")
             .put("max_tokens", 400)
-            .put("system", SYSTEM)
+            .put("system", systemPrompt())
             .put("messages", JSONArray(history.toString()))
             .toString()
             .toRequestBody("application/json".toMediaType())
@@ -278,7 +452,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     // ---------- Gemini ----------
     private fun askGemini(userText: String, key: String) {
         val contents = JSONArray()
-        contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", SYSTEM))))
+        contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", systemPrompt()))))
         contents.put(JSONObject().put("role", "model").put("parts", JSONArray().put(JSONObject().put("text", "Theek hai Boss."))))
         for (i in 0 until history.length()) {
             val m = history.getJSONObject(i)
@@ -317,7 +491,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     // ---------- OpenRouter (Qwen / GPT / koi bhi) ----------
     private fun askOpenRouter(userText: String, key: String) {
         val messages = JSONArray()
-        messages.put(JSONObject().put("role", "system").put("content", SYSTEM))
+        messages.put(JSONObject().put("role", "system").put("content", systemPrompt()))
         for (i in 0 until history.length()) messages.put(history.getJSONObject(i))
 
         val body = JSONObject()
@@ -350,9 +524,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         })
     }
 
+    private fun applyTtsLanguage() {
+        val language = if (hindi) Locale("hi", "IN") else Locale("en", "IN")
+        val result = tts?.setLanguage(language)
+        if (result == TextToSpeech.LANG_MISSING_DATA ||
+            result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            tts?.setLanguage(Locale.US)
+        }
+    }
+
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            tts?.setLanguage(Locale("hi", "IN"))
+            applyTtsLanguage()
             ttsReady = true
         }
     }

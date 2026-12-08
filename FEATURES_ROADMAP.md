@@ -1,0 +1,88 @@
+# JARVIS — Personal AI Assistant
+
+This file records the requested product scope. It is a roadmap, not a claim that every feature is implemented.
+
+## 1. Voice brain
+- Wake phrase: "Jarvis"; background listening with a battery-conscious mode.
+- Natural text-to-speech with configurable voice, speaking rate and language where supported by the device.
+- Hindi, English and Hinglish speech input and replies.
+- Stop/interruption command (for example, "ruko").
+- Context-aware follow-up commands.
+- Push-to-talk fallback when background listening is unavailable.
+
+## 2. Personal AI brain
+- Conversation context and user-controlled memory/preferences.
+- Problem solving, explanations, comparisons and decision support.
+- Response styles: concise, serious or humorous.
+- Feedback controls and clear handling when the AI provider is unavailable.
+- Configurable AI provider abstraction (Claude, Gemini, OpenRouter or other supported providers).
+
+## 3. Phone assistance and controls
+- Launch installed apps.
+- Open Wi-Fi/Bluetooth/system settings; control supported volume and torch actions.
+- Calls via the dialer and contact lookup with explicit user permission.
+- Alarms, timers and reminders through Android-supported intents.
+- Accessibility-based back/home/recents, scrolling, reading visible screen text and tapping explicitly requested visible controls, only after the user enables Accessibility.
+- SMS/WhatsApp assistance with user review before sending.
+
+## 4. Multi-step routines
+- User-defined routines such as "morning setup".
+- Routines may combine alarms, calendar/news shortcuts and other supported actions.
+- Confirm before consequential actions such as sending messages, placing calls or controlling access devices.
+
+## 5. Camera and information tools
+- Camera-based object/text recognition with permission and a clear capture action.
+- News, weather, web research and calculations using suitable online services.
+- Meeting, email, calendar and booking assistance through supported integrations.
+
+## 6. Device and smart-home integrations
+- Optional laptop/PC companion integration.
+- Smart-home devices (lights, AC and other compatible devices) through documented, authenticated integrations.
+- Vehicle integrations only through supported manufacturer or platform APIs.
+
+## 7. Learning and advanced tools
+- Coding/programming learning and assistance.
+- Trading education and market information; no autonomous trading or financial transactions by default.
+- Technical analysis, simulations and forecasts with assumptions and uncertainty clearly stated.
+
+## 8. Reliability, privacy and delivery
+- Secure local storage for settings; never commit API keys or secrets.
+- User-controlled data deletion/export and clear permission explanations.
+- Offline fallback for basic commands where feasible.
+- Network/battery-aware operation and graceful recovery from errors.
+- Automated debug build and CI checks; test on a real Android device before release.
+
+## Implementation status (updated 2026-12-08)
+
+Status key: **Implemented in code** means a code path exists; it does not mean verified on every phone. **Partial** means the feature needs more work. **Planned** means it is not implemented yet.
+
+| Area | Current status | Notes |
+|---|---|---|
+| Push-to-talk speech | Partial | Android SpeechRecognizer; device language/service support affects results. |
+| Background wake phrase | Partial | Foreground microphone service; not a dedicated always-on low-power wake-word engine. |
+| Stop voice command | Implemented in code | "Ruko", "रुको" and "stop" are handled in the background service; interruption timing still needs device testing. |
+| Hindi/English selection | Partial | Selectable speech language; robust Hinglish and automatic language switching remain. |
+| Text-to-speech | Partial | Android TTS with Hindi locale; voice selection, emotion and interruption polish remain. |
+| Basic phone commands | Implemented in code | Torch, volume, timer, alarm list, time/date, dialer, app launch, YouTube/search/Maps and selected system settings. |
+| Accessibility commands | Partial | Back/home/recents, scroll, read screen and tap visible text; requires user-enabled Accessibility and device testing. |
+| Message / WhatsApp draft | Added in code | Opens a draft/composer only; user reviews and sends manually. |
+| Email draft | Added in code | Opens an email draft; user reviews and sends manually. |
+| Calendar event draft | Added in code | Opens a calendar insertion screen; user confirms date/time and saves. |
+| News / weather shortcuts | Added in code | Opens online information pages; no in-app live data integration yet. |
+| Camera / gallery shortcuts | Added in code | Opens installed apps; object/text recognition is still planned. |
+| AI provider chat | Partial | Provider API calls exist; model IDs, provider errors, quotas, privacy and backend key protection need review. |
+| Persistent conversation memory | Partial | Optional encrypted local chat history; preference learning and memory controls need more work. |
+| Routines / multi-step actions | Planned | Not implemented yet. |
+| Smart-home / car / PC integration | Planned | Requires compatible authenticated services and companion software. |
+| Reminders, meetings and booking integrations | Partial / planned | Android alarm/calendar entry points exist; reminders and external service integrations remain. |
+| Offline AI / low-battery mode | Planned | Basic offline commands and a real low-power wake-word engine are not yet implemented. |
+| CI debug APK | Implemented in CI | Latest workflow run for commit `ef6ce5b` succeeded; newer commits must pass their own run. |
+| Real-device release testing | Not verified | Must be tested on the target phone before calling the app release-ready. |
+
+### Safety and confirmation rules
+- Never silently send SMS, WhatsApp messages or emails; show a draft and let the user review/send.
+- Do not place calls, make purchases, execute trades, unlock doors or control a vehicle without a clear confirmation and a supported integration.
+- Keep API keys out of source control. Encrypted local preferences help protect stored values but do not make keys impossible to extract from a running/decompiled app.
+
+## Current repository baseline (reviewed)
+The existing Android project has a basic activity, a command engine, an accessibility service, a foreground speech service, provider API calls, and a GitHub Actions debug-APK workflow. Several roadmap items are not implemented yet. Do not describe them as completed until code and device tests verify them.

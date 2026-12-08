@@ -1,18 +1,32 @@
 package com.jarvis
 
-import android.app.*
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import java.util.Locale
 
 class JarvisService : Service(), TextToSpeech.OnInitListener {
+
+    companion object {
+        const val ACTION_STOP = "com.jarvis.action.STOP_LISTENING"
+        private const val NOTIFICATION_ID = 41
+        private const val CHANNEL_ID = "jarvis_voice_channel"
+    }
 
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
@@ -24,81 +38,227 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
         super.onCreate()
         tts = TextToSpeech(this, this)
         engine = CommandEngine(this, tts) { }
-        startForeground(1, buildNotification())
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopListening()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        try {
+            val notification = buildNotification()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } catch (_: SecurityException) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         if (!running) {
             running = true
             listenLoop()
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun listenLoop() {
         if (!running) return
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) return
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            stopListening()
+            stopSelf()
+            return
+        }
+
         recognizer?.destroy()
         recognizer = SpeechRecognizer.createSpeechRecognizer(this)
         recognizer?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(p: Bundle?) {}
+            override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(v: Float) {}
-            override fun onBufferReceived(b: ByteArray?) {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
-            override fun onPartialResults(p: Bundle?) {}
-            override fun onEvent(e: Int, p: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+
             override fun onError(error: Int) {
-                handler.postDelayed({ listenLoop() }, 800)
+                if (!running) return
+                if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                    stopListening()
+                    stopSelf()
+                } else {
+                    scheduleNextListen(1_000L)
+                }
             }
+
             override fun onResults(results: Bundle?) {
-                val text = results
+                if (!running) return
+                val heard = results
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull()?.lowercase(Locale.ROOT) ?: ""
-                if (text.contains("jarvis") || text.contains("जार्विस")) {
-                    val command = text
+                    ?.firstOrNull()
+                    ?.lowercase(Locale.ROOT)
+                    .orEmpty()
+
+                // Allow the interruption phrase without requiring the wake word.
+                if (isStopCommand(heard)) {
+                    tts?.stop()
+                    tts?.speak(
+                        "Theek hai, bolna rok diya.",
+                        TextToSpeech.QUEUE_FLUSH,
+                        null,
+                        "jarvis_stop"
+                    )
+                    scheduleNextListen(1_200L)
+                    return
+                }
+
+                if (heard.contains("jarvis") || heard.contains("जार्विस")) {
+                    val command = heard
                         .replace("जार्विस", "jarvis")
-                        .substringAfter("jarvis").trim()
+                        .substringAfter("jarvis")
+                        .trim()
                     if (command.isNotBlank()) {
                         engine.handle(command)
                     }
                 }
-                handler.postDelayed({ listenLoop() }, 400)
+                scheduleNextListen(500L)
             }
         })
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200)
+
+        val securePrefs = EncryptedSharedPreferences.create(
+            this,
+            "jarvis_secure",
+            MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+        val useHindi = securePrefs.getBoolean("hindi", true)
+        val speechLanguage = if (useHindi) "hi-IN" else "en-IN"
+        val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+            )
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLanguage)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, speechLanguage)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(
+                RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,
+                1_200
+            )
         }
-        recognizer?.startListening(intent)
+
+        try {
+            recognizer?.startListening(speechIntent)
+        } catch (_: SecurityException) {
+            stopListening()
+            stopSelf()
+        } catch (_: IllegalStateException) {
+            scheduleNextListen(1_000L)
+        }
+    }
+
+    private fun isStopCommand(command: String): Boolean {
+        val normalized = command
+            .lowercase(Locale.ROOT)
+            .replace(Regex("[.,!?।]"), " ")
+            .trim()
+        return normalized == "ruko" ||
+            normalized == "रुको" ||
+            normalized == "stop" ||
+            normalized == "jarvis ruko" ||
+            normalized == "jarvis stop"
+    }
+
+    private fun scheduleNextListen(delayMs: Long) {
+        handler.removeCallbacksAndMessages(null)
+        if (running) handler.postDelayed({ listenLoop() }, delayMs)
     }
 
     private fun buildNotification(): Notification {
-        val channelId = "jarvis_channel"
+        val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                channelId, "Jarvis", NotificationManager.IMPORTANCE_LOW
-            )
-            (getSystemService(NotificationManager::class.java)).createNotificationChannel(channel)
+                CHANNEL_ID,
+                "Jarvis voice assistant",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Shows when Jarvis voice listening is active."
+            }
+            manager.createNotificationChannel(channel)
         }
-        return Notification.Builder(this, channelId)
-            .setContentTitle("Jarvis sun raha hai")
-            .setContentText("Boss, 'Jarvis' bolkar command do.")
+
+        val stopIntent = Intent(this, JarvisService::class.java).apply {
+            action = ACTION_STOP
+        }
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            42,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        return Notification.Builder(this, CHANNEL_ID)
+            .setContentTitle("Jarvis voice listening is on")
+            .setContentText("Listening for the Jarvis wake phrase. Tap Stop to turn it off.")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setOngoing(true)
+            .addAction(
+                Notification.Action.Builder(
+                    null,
+                    "Stop listening",
+                    stopPendingIntent
+                ).build()
+            )
             .build()
     }
 
+    private fun stopListening() {
+        running = false
+        handler.removeCallbacksAndMessages(null)
+        recognizer?.cancel()
+        recognizer?.destroy()
+        recognizer = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
+    }
+
     override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) tts?.setLanguage(Locale("hi", "IN"))
+        if (status == TextToSpeech.SUCCESS) {
+            val securePrefs = EncryptedSharedPreferences.create(
+                this,
+                "jarvis_secure",
+                MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+            val useHindi = securePrefs.getBoolean("hindi", true)
+            val language = if (useHindi) Locale("hi", "IN") else Locale("en", "IN")
+            val result = tts?.setLanguage(language)
+            if (result == TextToSpeech.LANG_MISSING_DATA ||
+                result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts?.setLanguage(Locale.US)
+            }
+        }
     }
 
     override fun onDestroy() {
-        running = false
-        recognizer?.destroy()
+        stopListening()
         tts?.shutdown()
         super.onDestroy()
     }
 
-    override fun onBind(intent: Intent?) = null
+    override fun onBind(intent: Intent?): IBinder? = null
 }
