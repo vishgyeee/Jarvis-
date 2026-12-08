@@ -389,6 +389,10 @@ class AdvancedToolsActivity : Activity() {
                         var completed = 0
                         try {
                             steps.forEach { step ->
+                                if (SafetyCenter.isKillSwitchActive(this)) {
+                                    SafetyCenter.record(this, "AGENT_SAFE_TASK_CANCELLED_BY_KILL_SWITCH")
+                                    throw InterruptedException("Kill switch activated")
+                                }
                                 val intent = when (step.actionKey) {
                                     "OPEN_CALENDAR" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
                                     "OPEN_SETTINGS" -> Intent(android.provider.Settings.ACTION_SETTINGS)
@@ -397,6 +401,7 @@ class AdvancedToolsActivity : Activity() {
                                 }
                                 startActivity(intent)
                                 completed++
+                                SafetyCenter.record(this, "AGENT_SAFE_ACTION_${step.actionKey}")
                             }
                             SafetyCenter.record(this, "AGENT_SAFE_TASK_COMPLETED")
                             showText("Agent task complete", "$completed reversible app-opening action(s) launched.")
