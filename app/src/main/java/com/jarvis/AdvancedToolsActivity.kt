@@ -76,13 +76,35 @@ class AdvancedToolsActivity : Activity() {
         addButton(content, "Safety Approval Gate status") {
             showText("Safety gate", "Sensitive actions are classified as requiring approval. Actions without a complete exact-action confirmation UI remain blocked; no silent send, publish, merge, trade or access-control action.")
         }
-        addButton(content, "Activity Log & Kill Switch") {
+        addButton(content, "Emergency Kill Switch: ON / OFF") { killSwitchMenu() }
+        addButton(content, "View Activity Log") {
             showText("Activity log", SafetyCenter.activityLog(this).ifEmpty { listOf("No events yet") }.joinToString("\n"))
         }
         addButton(content, "Close") { finish() }
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+    }
+
+    private fun killSwitchMenu() {
+        val active = SafetyCenter.isKillSwitchActive(this)
+        val title = if (active) "Emergency stop is ACTIVE" else "Turn on Emergency Kill Switch?"
+        val message = if (active) {
+            "Jarvis voice listening and command handling are blocked. Turning it off will only re-enable the app; it will not restart listening automatically."
+        } else {
+            "This stops Jarvis background voice listening and blocks command/cloud execution until you turn it off. Pending one-time approvals are cleared."
+        }
+        AlertDialog.Builder(this).setTitle(title).setMessage(message)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton(if (active) "Turn OFF" else "Turn ON") { _, _ ->
+                SafetyCenter.setKillSwitch(this, !active)
+                if (!active) {
+                    stopService(Intent(this, JarvisService::class.java))
+                    showText("Emergency stop", "Kill Switch ON. Voice service stopped. Turn it OFF manually to use Jarvis again.")
+                } else {
+                    showText("Emergency stop", "Kill Switch OFF. Jarvis is enabled, but background listening will not start automatically.")
+                }
+            }.show()
     }
 
     private fun addButton(parent: LinearLayout, label: String, action: () -> Unit) {
