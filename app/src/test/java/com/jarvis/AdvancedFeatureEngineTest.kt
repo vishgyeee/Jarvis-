@@ -229,6 +229,7 @@ class AdvancedFeatureEngineTest {
         assertEquals(5, plan.size)
         assertTrue(plan.all { it.isNotBlank() })
         assertTrue(plan.any { it.contains("primary sources") })
+        assertTrue(plan.first().contains("Compare solar energy options"))
         assertTrue(AdvancedFeatureEngine.researchPlan("x".repeat(700)).all { it.length < 700 })
     }
 
