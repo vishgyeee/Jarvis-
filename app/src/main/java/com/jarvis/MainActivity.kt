@@ -63,6 +63,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val history = JSONArray()
     private var hindi = true
     private var responseStyle = 0 // 0 = balanced, 1 = concise, 2 = detailed
+    private var speechRate = 1.0f
     // 0 = Claude, 1 = Gemini, 2 = OpenRouter
     private var provider = 0
 
@@ -74,6 +75,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         saveMemory = prefs.getBoolean("save_memory", false)
         hindi = prefs.getBoolean("hindi", true)
         responseStyle = prefs.getInt("response_style", 0).coerceIn(0, 2)
+        speechRate = prefs.getFloat("speech_rate", 1.0f).coerceIn(0.75f, 1.25f)
         if (saveMemory) {
             try {
                 val saved = JSONArray(prefs.getString("chat_history", "[]") ?: "[]")
@@ -194,9 +196,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
 
+        val speechRateButton = Button(this).apply {
+            text = "Awaaz ki speed: " + speechRateName()
+            setOnClickListener {
+                speechRate = when {
+                    speechRate < 0.9f -> 1.0f
+                    speechRate < 1.1f -> 1.2f
+                    else -> 0.85f
+                }
+                prefs.edit().putFloat("speech_rate", speechRate).apply()
+                tts?.setSpeechRate(speechRate)
+                text = "Awaaz ki speed: " + speechRateName()
+                statusView.text = "Jarvis ki bolne ki speed badal di: " + speechRateName()
+            }
+        }
+
         root.addView(providerButton)
         root.addView(languageButton)
         root.addView(styleButton)
+        root.addView(speechRateButton)
         root.addView(memoryToggle)
         val clearMemoryButton = Button(this).apply {
             text = "Saved chat memory clear karo"
@@ -273,6 +291,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
     )
+
+    private fun speechRateName(): String = when {
+        speechRate < 0.9f -> "Slow"
+        speechRate > 1.1f -> "Fast"
+        else -> "Normal"
+    }
 
     private fun responseStyleName(): String = when (responseStyle) {
         1 -> "Short"
@@ -531,6 +555,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             result == TextToSpeech.LANG_NOT_SUPPORTED) {
             tts?.setLanguage(Locale.US)
         }
+        tts?.setSpeechRate(speechRate)
     }
 
     override fun onInit(status: Int) {
