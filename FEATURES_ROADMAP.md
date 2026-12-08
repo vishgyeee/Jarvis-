@@ -133,7 +133,7 @@ This status is code-level only. No row is considered device-verified until it is
 | # | Feature | Current implementation | Remaining work |
 |---|---|---|---|
 | 1 | Autonomous Agent Mode | Bounded visible task-plan preview; sensitive steps flagged | Safe reversible-action executor, cancellation and approval wiring |
-| 2 | Long-Term Memory | Encrypted user-controlled add/view/delete/clear/export; 100-item cap | Edit UI, retention controls and restore/export validation |
+| 2 | Long-Term Memory | Encrypted user-controlled add/view/delete/clear/export; 100-item cap | retention controls and restore/export validation |
 | 3 | Safety Approval Gate | Central allow/ask/deny policy plus expiring one-use exact-action tokens; screen tap confirmation UI | Wire every consequential executor to token consumption and add adversarial tests |
 | 4 | Digital Twin Mode | Encrypted profile and labelled what-if worksheet | Real scenario model, assumptions and comparison outputs |
 | 5 | Self-Healing Jarvis | Bounded voice-recognition retries (max 5) and local diagnostics | Crash persistence, recovery queue and device-specific recovery tests |
