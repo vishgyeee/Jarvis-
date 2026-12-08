@@ -43,6 +43,10 @@ class CommandEngine(
         "पीछे जाओ" to "back", "होम जाओ" to "home", "वापस जाओ" to "back",
         "स्क्रॉल" to "scroll", "ऊपर" to "upar", "नीचे" to "neeche",
         "पढ़ो" to "padho", "दबाओ" to "dabao",
+        "मैसेज" to "message", "संदेश" to "message", "एसएमएस" to "sms",
+        "ईमेल" to "email", "मेल" to "email", "कैलेंडर" to "calendar",
+        "मीटिंग" to "meeting", "मौसम" to "weather", "न्यूज़" to "news",
+        "समाचार" to "news",
         "पांच" to "5", "तीन" to "3", "चार" to "4", "दस" to "10"
     )
 
@@ -77,6 +81,19 @@ class CommandEngine(
                 }
                 has(t, "kitne baje", "time", "tarikh") -> tellTime(t)
                 has(t, "call") -> doCall(t)
+                has(t, "message", "sms", "whatsapp") -> composeMessage(t)
+                has(t, "email") -> composeEmail(t)
+                has(t, "calendar", "meeting") -> createCalendarDraft(t)
+                has(t, "weather") -> {
+                    view("https://www.google.com/search?q=" + Uri.encode("weather " + query(t, "weather")))
+                    say("Mausam ki jaankari khol raha hoon.")
+                }
+                has(t, "news") -> {
+                    view("https://news.google.com/")
+                    say("Taaza khabrein khol raha hoon.")
+                }
+                has(t, "camera") -> openApp("camera")
+                has(t, "gallery") -> openApp("gallery")
                 has(t, "youtube") -> {
                     val q = query(t, "youtube", "search", "play", "chalao", "kholo")
                     if (q.isEmpty()) openApp("youtube") else {
@@ -237,6 +254,42 @@ class CommandEngine(
             val s = SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Date())
             say("Abhi $s baje hain, Boss.")
         }
+    }
+
+    // Opens a user-reviewed draft; Jarvis never sends messages silently.
+    private fun composeMessage(t: String) {
+        val body = query(t, "message", "sms", "whatsapp", "send", "text")
+        val uri = if (has(t, "whatsapp")) Uri.parse("https://wa.me/") else Uri.parse("smsto:")
+        val intent = Intent(Intent.ACTION_SENDTO, uri).apply {
+            if (body.isNotBlank()) putExtra("sms_body", body)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        say("Message draft khol diya. Bhejne se pehle aap check kar lena.")
+    }
+
+    // Opens the email app with a draft for the user to review.
+    private fun composeEmail(t: String) {
+        val body = query(t, "email", "mail", "send", "likho")
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply {
+            if (body.isNotBlank()) putExtra(Intent.EXTRA_TEXT, body)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        say("Email draft khol diya. Bhejne se pehle aap check kar lena.")
+    }
+
+    // Calendar insertion opens the calendar app; the user confirms the event there.
+    private fun createCalendarDraft(t: String) {
+        val title = query(t, "calendar", "meeting", "event", "add", "create", "schedule")
+            .ifBlank { "Jarvis reminder" }
+        val intent = Intent(Intent.ACTION_INSERT).apply {
+            data = android.provider.CalendarContract.Events.CONTENT_URI
+            putExtra(android.provider.CalendarContract.Events.TITLE, title)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        say("Calendar event ka draft khol diya. Date aur time check karke save karna.")
     }
 
     private fun dial(number: String) {
