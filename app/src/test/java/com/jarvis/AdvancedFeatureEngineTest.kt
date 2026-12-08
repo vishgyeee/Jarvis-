@@ -24,7 +24,7 @@ class AdvancedFeatureEngineTest {
     }
 
     @Test fun longTermMemoryNormalizesAndRejectsDuplicates() {
-        assertEquals("My school is nearby", LongTermMemoryPolicy.cleanFact("  My   school\\n is nearby "))
+        assertEquals("My school is nearby", LongTermMemoryPolicy.cleanFact("  My   school\n is nearby "))
         assertTrue(LongTermMemoryPolicy.canAdd(listOf("Favourite colour is blue"), "I like cricket"))
         assertFalse(LongTermMemoryPolicy.canAdd(listOf("Favourite colour is blue"), " favourite COLOUR is blue "))
         assertFalse(LongTermMemoryPolicy.canAdd(emptyList(), "   "))
@@ -38,16 +38,16 @@ class AdvancedFeatureEngineTest {
     }
 
     @Test fun longTermMemoryImportSkipsDuplicatesAndCapsRetention() {
-        val imported = LongTermMemoryPolicy.importLines(listOf("keep me"), "keep me\\nNew fact\\nnew FACT\\nAnother")
+        val imported = LongTermMemoryPolicy.importLines(listOf("keep me"), "keep me\nNew fact\nnew FACT\nAnother")
         assertEquals(listOf("keep me", "New fact", "Another"), imported)
-        val capped = LongTermMemoryPolicy.importLines(emptyList(), (1..105).joinToString("\\n") { "fact $it" })
+        val capped = LongTermMemoryPolicy.importLines(emptyList(), (1..105).joinToString("\n") { "fact $it" })
         assertEquals(100, capped.size)
         assertEquals("fact 6", capped.first())
         assertEquals("fact 105", capped.last())
     }
 
     @Test fun longTermMemoryExportIsOneCleanFactPerLine() {
-        assertEquals("one\\ntwo", LongTermMemoryPolicy.exportLines(listOf(" one ", "two")))
+        assertEquals("one\ntwo", LongTermMemoryPolicy.exportLines(listOf(" one ", "two")))
     }
 
     @Test fun genericAccessibilityTapAlwaysRequiresApproval() {
