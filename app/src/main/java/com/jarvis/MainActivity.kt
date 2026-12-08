@@ -196,6 +196,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
 
+        val notificationPermissionButton = Button(this).apply {
+            text = "Reminder notifications permission"
+            setOnClickListener {
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 3)
+                } else {
+                    statusView.text = "Reminder notifications permission pehle se allowed hai."
+                }
+            }
+        }
+
         val routineButton = Button(this).apply {
             text = "Apni Routine banao"
             setOnClickListener { showRoutineBuilder() }
@@ -220,6 +232,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(languageButton)
         root.addView(styleButton)
         root.addView(speechRateButton)
+        root.addView(notificationPermissionButton)
         root.addView(routineButton)
         root.addView(memoryToggle)
         val clearMemoryButton = Button(this).apply {
@@ -409,6 +422,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 PackageManager.PERMISSION_GRANTED
             if (audioGranted) startBackgroundListening()
             else statusView.text = "Background listening ke liye microphone permission zaroori hai."
+        } else if (requestCode == 3) {
+            val allowed = Build.VERSION.SDK_INT < 33 ||
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            statusView.text = if (allowed) "Reminder notifications allowed hain." else
+                "Notifications allow nahi hui. Android Settings mein Jarvis notifications on kar sakte ho."
         }
     }
 
@@ -453,7 +471,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "टॉर्च", "टाइमर", "कॉल", "यूट्यूब", "खोलो",
             "message", "मैसेज", "संदेश", "sms", "व्हाट्सएप", "ईमेल", "email",
             "calendar", "कैलेंडर", "meeting", "मीटिंग", "weather", "मौसम",
-            "news", "न्यूज़", "समाचार", "camera", "कैमरा", "gallery", "गैलरी",
+            "news", "न्यूज़", "समाचार", "remind", "reminder", "याद दिलाना", "याद दिला देना",
+            "camera", "कैमरा", "gallery", "गैलरी",
             "subah", "सुबह", "morning", "routine", "रूटीन", "setup", "सेटअप"
         )
         if (knownWords.any { t.contains(it) }) {

@@ -1,7 +1,11 @@
 package com.jarvis
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.SystemClock
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
@@ -50,6 +54,7 @@ class CommandEngine(
         "ईमेल" to "email", "मेल" to "email", "कैलेंडर" to "calendar",
         "मीटिंग" to "meeting", "मौसम" to "weather", "न्यूज़" to "news",
         "समाचार" to "news",
+        "याद दिलाना" to "remind", "याद दिला देना" to "remind",
         "पांच" to "5", "तीन" to "3", "चार" to "4", "दस" to "10"
     )
 
@@ -77,6 +82,7 @@ class CommandEngine(
                 has(t, "routine", "रूटीन") -> runSavedRoutine(t)
                 has(t, "torch", "flashlight") -> setTorch(!has(t, "band", "off"))
                 has(t, "volume") -> changeVolume(!has(t, "ghatao", "kam", "down"))
+                has(t, "remind") -> setReminder(t)
                 has(t, "timer") -> setTimer(t)
                 has(t, "alarm") -> {
                     context.startActivity(
@@ -330,6 +336,59 @@ class CommandEngine(
         val dir = if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
         repeat(3) { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI) }
         say(if (up) "Volume badha diya." else "Volume kam kar diya.")
+    }
+
+
+    // Schedules a local notification reminder; it never sends messages or performs actions.
+    private fun setReminder(t: String) {
+        val match = Regex("(?:in|after)\\s+(\\d+)\\s+(seconds?|secs?|minutes?|mins?|hours?|ghanta)s?|(?:\\b)(\\d+)\\s+(seconds?|secs?|minutes?|mins?|hours?|ghanta)s?\\s+baad")
+            .find(t)
+        if (match == null) {
+            say("Boss, kitni der baad yaad dilana hai? Jaise: 10 minute baad pani peene yaad dilana.")
+            return
+        }
+        val amount = (match.groupValues[1].ifBlank { match.groupValues[3] }).toLongOrNull()
+        val unit = match.groupValues[2].ifBlank { match.groupValues[4] }
+        if (amount == null || amount <= 0L || amount > 10080L) {
+            say("Boss, reminder 1 minute se 7 din ke beech set karo.")
+            return
+        }
+        val multiplier = when {
+            unit.startsWith("hour") || unit == "ghanta" -> 3_600_000L
+            unit.startsWith("sec") -> 1_000L
+            else -> 60_000L
+        }
+        val delay = amount * multiplier
+        val message = t.substring(match.range.last + 1)
+            .replace(Regex("^(\\s*(to|ki|ke liye|remind|mujhe)\\s*)+"), "")
+            .replace(Regex("\\s+baad$"), "")
+            .replace(Regex("\\s+remind$"), "")
+            .trim()
+            .ifBlank { "Aapka Jarvis reminder" }
+        val id = (System.currentTimeMillis() and 0x7fffffff).toInt()
+        val triggerAt = System.currentTimeMillis() + delay
+        val intent = Intent(context, ReminderReceiver::class.java)
+            .putExtra(ReminderReceiver.EXTRA_MESSAGE, message)
+            .putExtra(ReminderReceiver.EXTRA_ID, id)
+        val pending = PendingIntent.getBroadcast(
+            context, id, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+        val prefs = EncryptedSharedPreferences.create(
+            context,
+            "jarvis_secure",
+            MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+        val saved = try { JSONArray(prefs.getString("scheduled_reminders", "[]") ?: "[]") }
+            catch (_: Exception) { JSONArray() }
+        saved.put(org.json.JSONObject().put("id", id).put("at", triggerAt).put("message", message))
+        prefs.edit().putString("scheduled_reminders", saved.toString()).apply()
+        val duration = if (unit.startsWith("hour") || unit == "ghanta") "$amount ghante" else if (unit.startsWith("sec")) "$amount second" else "$amount minute"
+        say("Reminder set kar diya, Boss. $duration baad notification aayega: $message")
     }
 
     private fun setTimer(t: String) {
