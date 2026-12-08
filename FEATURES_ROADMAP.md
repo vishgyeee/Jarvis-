@@ -52,6 +52,32 @@ This file records the requested product scope. It is a roadmap, not a claim that
 - Network/battery-aware operation and graceful recovery from errors.
 - Automated debug build and CI checks; test on a real Android device before release.
 
+## 9. Advanced features requested on 2026-12-08
+
+The full requirements, safety boundaries, phased plan and acceptance checks for these 20 requested features are tracked in [ADVANCED_FEATURES_SPEC.md](ADVANCED_FEATURES_SPEC.md). They are **planned**, not implemented or verified yet:
+1. Autonomous Agent Mode
+2. Long-Term Memory
+3. Safety Approval Gate
+4. Digital Twin Mode
+5. Self-Healing Jarvis
+6. Screen Understanding + Computer Control
+7. Local-First Privacy
+8. Prompt-Injection Shield
+9. Deep Research Mode
+10. Meeting Copilot
+11. Personal Document Vault
+12. Multi-Agent Team
+13. Hinglish Real-Time Voice
+14. Voice-Print Security (convenience signal only; never sole authentication)
+15. GitHub Auto Developer
+16. Scam & Phishing Guard
+17. Proactive Alerts
+18. Voice Workflow Builder
+19. Offline Mode
+20. Activity Log + Kill Switch
+
+Implementation order starts with the trust foundation: approval gate, audit log, kill switch, prompt-injection boundaries and local-first privacy. See the specification for phase-by-phase acceptance criteria.
+
 ## Implementation status (updated 2026-12-08)
 
 Status key: **Implemented in code** means a code path exists; it does not mean verified on every phone. **Partial** means the feature needs more work. **Planned** means it is not implemented yet.
