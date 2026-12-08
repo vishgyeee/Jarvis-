@@ -211,7 +211,7 @@ class AdvancedFeatureEngineTest {
     }
 
     @Test fun meetingCopilotIgnoresBlankLinesAndCapsActionItems() {
-        val notes = (1..40).joinToString("\n") { "TODO: item $it" } + "\\n\\nDiscussion only"
+        val notes = (1..40).joinToString("\n") { "TODO: item $it" } + "\n\nDiscussion only"
         val items = AdvancedFeatureEngine.meetingActionItems(notes)
         assertEquals(30, items.size)
         assertTrue(items.none { it.isBlank() })
