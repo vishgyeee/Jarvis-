@@ -259,11 +259,15 @@ class CommandEngine(
     // Opens a user-reviewed draft; Jarvis never sends messages silently.
     private fun composeMessage(t: String) {
         val body = query(t, "message", "sms", "whatsapp", "send", "text")
-        val uri = if (has(t, "whatsapp")) Uri.parse("https://wa.me/") else Uri.parse("smsto:")
-        val intent = Intent(Intent.ACTION_SENDTO, uri).apply {
-            if (body.isNotBlank()) putExtra("sms_body", body)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+        val intent = if (has(t, "whatsapp")) {
+            val url = "https://wa.me/" +
+                if (body.isNotBlank()) "?text=" + Uri.encode(body) else ""
+            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        } else {
+            Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).apply {
+                if (body.isNotBlank()) putExtra("sms_body", body)
+            }
+        }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
         say("Message draft khol diya. Bhejne se pehle aap check kar lena.")
     }
