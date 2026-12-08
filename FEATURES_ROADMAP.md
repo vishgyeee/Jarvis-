@@ -98,7 +98,7 @@ Status key: **Implemented in code** means a code path exists; it does not mean v
 | Camera / gallery shortcuts | Added in code | Opens installed apps; object/text recognition is still planned. |
 | AI provider chat | Partial | Provider API calls exist; model IDs, provider errors, quotas, privacy and backend key protection need review. |
 | Persistent conversation memory | Partial | Optional encrypted local chat history; preference learning and memory controls need more work. |
-| Routines / multi-step actions | Basic custom routine management added in code | Users can create, list, edit, delete and invoke named routines with alarm-list, Google News and calendar-draft steps. Morning Setup is also available. Arbitrary app/action steps, reliable step orchestration and device testing remain planned. |
+| Routines / multi-step actions | Basic custom routine management plus voice-to-routine preview/save added in code | Users can create, list, edit, delete and invoke named routines with alarm-list, Google News and calendar-draft steps. The voice builder previews recognized supported steps before saving. Arbitrary app/action steps, reliable step orchestration and device testing remain planned. |
 | Smart-home / car / PC integration | Planned | Requires compatible authenticated services and companion software. |
 | Reminders, meetings and booking integrations | Local voice reminders with reboot recovery added in code | Relative-time reminders are stored in encrypted preferences and restored after BOOT_COMPLETED; a visible control requests Android 13+ notification permission. Android battery restrictions may delay inexact alarms; force-stop can defer boot broadcasts. Calendar/meeting drafts and external booking integrations remain partial/planned. |
 | Offline AI / low-battery mode | Planned | Basic offline commands and a real low-power wake-word engine are not yet implemented. |
@@ -116,7 +116,7 @@ Status key: **Implemented in code** means a code path exists; it does not mean v
 |---|---|---|
 | Central safety policy | Foundation added | Classifies sensitive actions as requiring approval; this is not yet a complete interactive approval workflow. |
 | Activity log | Added in code | Encrypted local event labels, bounded to the latest 100 entries; message bodies and API keys are not logged. |
-| Emergency kill switch | Added in code | Stops foreground voice service and blocks command handling, microphone restart and cloud AI requests until re-enabled. Device verification pending. |
+| Emergency kill switch | Added in code | Main screen and Advanced Tools provide stop controls; activation stops foreground voice service and blocks command handling, microphone restart and cloud AI requests until re-enabled. Device verification pending. |
 | Local-first cloud consent | Added in code | Cloud AI sending is OFF by default; user must opt in before a provider request is sent. Offline local AI is not included. |
 | Prompt-injection shield | Initial prompt boundary added | System instructions treat user text and external content as untrusted; robust structured isolation and adversarial testing remain. |
 | Accessibility tap gate | Blocked pending approval workflow | Arbitrary screen taps are denied until exact-action approval UI is implemented. |
