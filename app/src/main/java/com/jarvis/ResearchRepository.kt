@@ -113,7 +113,7 @@ $references
                     .post(body).build()
             }
         }
-        client.newCall(request).execute().use { response ->
+        return client.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw IllegalStateException("AI report service returned HTTP ${response.code}. Check provider key, quota and model access.")
             if (raw.isBlank()) throw IllegalStateException("AI report service returned an empty response.")
