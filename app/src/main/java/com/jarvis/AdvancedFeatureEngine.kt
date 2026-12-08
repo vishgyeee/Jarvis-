@@ -7,20 +7,33 @@ package com.jarvis
 object AdvancedFeatureEngine {
     data class PlanStep(val title: String, val approvalRequired: Boolean)
 
-    private val sensitiveTerms = listOf(
+    private val sensitiveWords = setOf(
         "send", "message", "email", "call", "delete", "remove", "purchase",
         "buy", "pay", "transfer", "trade", "unlock", "door", "vehicle",
         "publish", "merge", "share", "post"
     )
+    private val sensitivePhrases = listOf(
+        "send message", "send email", "place call", "delete file", "write file",
+        "publish release", "share document", "bhejo", "bhej do", "paise bhejo",
+        "paisa bhejo", "payment karo", "khareedo", "kharido", "darwaza kholo",
+        "gaadi chalao", "file hatao", "file delete karo"
+    )
+
+    private fun needsApproval(step: String): Boolean {
+        val value = step.lowercase().trim()
+        if (sensitivePhrases.any { value.contains(it) }) return true
+        val words = Regex("[\\p{L}\\p{N}_]+").findAll(value).map { it.value }.toSet()
+        return words.any { it in sensitiveWords }
+    }
 
     fun planTask(task: String): List<PlanStep> {
         val clean = task.trim().replace(Regex("\\s+"), " ")
         if (clean.isEmpty()) return emptyList()
-        val sensitive = sensitiveTerms.any { clean.lowercase().contains(it) }
-        val parts = clean.split(Regex("\\b(?:and then|then|phir|aur phir)\\b", RegexOption.IGNORE_CASE))
-            .map { it.trim() }.filter { it.isNotEmpty() }.take(8)
+        val parts = clean.split(
+            Regex("\\s*(?:;|\\b(?:and then|then|phir|aur phir)\\b)\\s*", RegexOption.IGNORE_CASE)
+        ).map { it.trim() }.filter { it.isNotEmpty() }.take(8)
         return parts.mapIndexed { index, part ->
-            PlanStep("Step ${index + 1}: ${part.take(180)}", sensitive)
+            PlanStep("Step ${index + 1}: ${part.take(180)}", needsApproval(part))
         }
     }
 
@@ -39,7 +52,8 @@ object AdvancedFeatureEngine {
             indicators.add("Sensitive or pressure phrase: $it")
             score += if (it in listOf("otp", "password", "pin", "bank details")) 3 else 2
         }
-        val urls = Regex("https?://[^\\s]+|www\\.[^\\s]+", RegexOption.IGNORE_CASE).findAll(text).map { it.value }.toList()
+        val urls = Regex("https?://[^\\s]+|www\\.[^\\s]+", RegexOption.IGNORE_CASE)
+            .findAll(text).map { it.value }.toList()
         if (urls.isNotEmpty()) {
             indicators.add("Contains a link; verify the exact domain independently.")
             score += 1
