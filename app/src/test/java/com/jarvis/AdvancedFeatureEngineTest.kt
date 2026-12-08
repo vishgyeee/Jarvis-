@@ -12,6 +12,19 @@ class AdvancedFeatureEngineTest {
         assertFalse(SafetyCenter.requiresApproval("open_calendar"))
     }
 
+    @Test fun quietHoursSupportsOvernightAndDaytimeWindows() {
+        assertTrue(QuietHours.isQuietMinute(23 * 60, 22 * 60, 7 * 60))
+        assertTrue(QuietHours.isQuietMinute(6 * 60 + 59, 22 * 60, 7 * 60))
+        assertFalse(QuietHours.isQuietMinute(7 * 60, 22 * 60, 7 * 60))
+        assertTrue(QuietHours.isQuietMinute(13 * 60, 12 * 60, 14 * 60))
+        assertFalse(QuietHours.isQuietMinute(11 * 60 + 59, 12 * 60, 14 * 60))
+    }
+
+    @Test fun invalidQuietHoursWindowIsNotApplied() {
+        assertFalse(QuietHours.isQuietMinute(500, 500, 500))
+        assertFalse(QuietHours.isQuietMinute(1440, 22 * 60, 7 * 60))
+    }
+
     @Test fun emptyTaskProducesNoPlan() {
         assertTrue(AdvancedFeatureEngine.planTask("   ").isEmpty())
     }
