@@ -10,6 +10,9 @@ import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import org.json.JSONArray
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -71,6 +74,7 @@ class CommandEngine(
             when {
                 has(t, "subah ka setup", "morning setup", "morning routine", "daily setup") ||
                     (has(t, "routine", "setup") && has(t, "subah", "morning")) -> runMorningSetup()
+                has(t, "routine", "रूटीन") -> runSavedRoutine(t)
                 has(t, "torch", "flashlight") -> setTorch(!has(t, "band", "off"))
                 has(t, "volume") -> changeVolume(!has(t, "ghatao", "kam", "down"))
                 has(t, "timer") -> setTimer(t)
@@ -209,6 +213,70 @@ class CommandEngine(
         } else {
             say("Morning setup shuru. Alarm, news aur calendar ke available screens khol diye. Calendar entry save karne se pehle details check kar lena.")
         }
+    }
+
+
+    private fun runSavedRoutine(command: String) {
+        val prefs = EncryptedSharedPreferences.create(
+            context,
+            "jarvis_secure",
+            MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+        val routines = try {
+            JSONArray(prefs.getString("custom_routines", "[]") ?: "[]")
+        } catch (_: Exception) { JSONArray() }
+        val requested = command
+            .replace("routine", "")
+            .replace("रूटीन", "")
+            .replace("chalao", "")
+            .replace("चलाओ", "")
+            .replace("run", "")
+            .replace("start", "")
+            .trim()
+        var selected: org.json.JSONObject? = null
+        for (i in 0 until routines.length()) {
+            val item = routines.optJSONObject(i) ?: continue
+            val name = item.optString("name")
+            if (name.isNotBlank() && (requested.contains(name.lowercase(Locale.ROOT)) ||
+                    name.equals(requested, ignoreCase = true))) {
+                selected = item
+                break
+            }
+        }
+        val routine = selected
+        if (routine == null) {
+            say("Boss, ye saved routine nahi mili. App mein Apni Routine banao button se pehle save karo.")
+            return
+        }
+        var completed = 0
+        if (routine.optBoolean("alarm")) {
+            try {
+                context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                completed++
+            } catch (_: Exception) { }
+        }
+        if (routine.optBoolean("news")) {
+            try {
+                view("https://news.google.com/")
+                completed++
+            } catch (_: Exception) { }
+        }
+        if (routine.optBoolean("calendar")) {
+            try {
+                val calendarIntent = Intent(Intent.ACTION_INSERT).apply {
+                    data = android.provider.CalendarContract.Events.CONTENT_URI
+                    putExtra(android.provider.CalendarContract.Events.TITLE, routine.optString("name") + " planning")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(calendarIntent)
+                completed++
+            } catch (_: Exception) { }
+        }
+        if (completed == 0) say("Boss, routine ke steps open nahi ho paaye.")
+        else say(routine.optString("name") + " routine shuru. " + completed + " step open hue. Calendar draft ko check karke khud save karna.")
     }
 
     private fun accessibilityOffMessage() {
