@@ -167,6 +167,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener {
                 hindi = !hindi
                 prefs.edit().putBoolean("hindi", hindi).apply()
+                if (ttsReady) applyTtsLanguage()
                 text = if (hindi) "Bhasha: Hindi" else "Language: English"
                 statusView.text = if (hindi) "Ab Hindi speech recognition chalu hai." else "English speech recognition is now active."
             }
@@ -479,9 +480,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         })
     }
 
+    private fun applyTtsLanguage() {
+        val language = if (hindi) Locale("hi", "IN") else Locale("en", "IN")
+        val result = tts?.setLanguage(language)
+        if (result == TextToSpeech.LANG_MISSING_DATA ||
+            result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            tts?.setLanguage(Locale.US)
+        }
+    }
+
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            tts?.setLanguage(Locale("hi", "IN"))
+            applyTtsLanguage()
             ttsReady = true
         }
     }
