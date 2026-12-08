@@ -66,6 +66,12 @@ class CommandEngine(
             .joinToString(" ")
 
     fun handle(raw: String) {
+        if (SafetyCenter.isKillSwitchActive(context)) {
+            SafetyCenter.record(context, "COMMAND_BLOCKED_KILL_SWITCH")
+            onSay("Emergency stop active hai. Jarvis commands band hain.")
+            return
+        }
+        SafetyCenter.record(context, "VOICE_COMMAND_RECEIVED")
         var t = raw.lowercase(Locale.ROOT)
         for ((from, to) in aliases) t = t.replace(from, to)
         t = t.replace(Regex("[.,!?।]"), " ").replace(Regex("\\s+"), " ").trim()
@@ -155,6 +161,11 @@ class CommandEngine(
                     say(svc.readScreen())
                 }
                 has(t, "dabao") -> {
+                    if (SafetyCenter.evaluate(context, "accessibility_tap") != SafetyCenter.Decision.ALLOW) {
+                        SafetyCenter.record(context, "ACCESSIBILITY_TAP_BLOCKED_APPROVAL_REQUIRED")
+                        say("Safety ke liye screen par tap karne wala action abhi roka hai. Iske liye exact action ka approval flow chahiye.")
+                        return
+                    }
                     val svc = JarvisAccessibilityService.instance
                     if (svc == null) { accessibilityOffMessage(); return }
                     val target = query(t, "dabao")
