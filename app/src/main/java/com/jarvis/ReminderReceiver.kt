@@ -21,6 +21,19 @@ class ReminderReceiver : AndroidBroadcastReceiver() {
         }
         val message = intent.getStringExtra(EXTRA_MESSAGE) ?: "Aapka Jarvis reminder"
         val reminderId = intent.getIntExtra(EXTRA_ID, -1)
+        val deferredUntil = QuietHours.nextAllowedTime(context, System.currentTimeMillis())
+        if (deferredUntil != null && reminderId >= 0) {
+            val retryIntent = Intent(context, ReminderReceiver::class.java)
+                .putExtra(EXTRA_MESSAGE, message).putExtra(EXTRA_ID, reminderId)
+            val pending = PendingIntent.getBroadcast(
+                context, reminderId, retryIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+            alarmManager.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, deferredUntil, pending)
+            updateSavedReminderTime(context, reminderId, deferredUntil)
+            return
+        }
         if (reminderId >= 0) removeSavedReminder(context, reminderId)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -48,6 +61,15 @@ class ReminderReceiver : AndroidBroadcastReceiver() {
         } catch (_: SecurityException) {
             // Android 13+ may block notifications until the user grants permission.
         }
+    }
+
+    private fun updateSavedReminderTime(context: Context, id: Int, at: Long) {
+        val saved = readReminders(context)
+        for (i in 0 until saved.length()) {
+            val item = saved.optJSONObject(i) ?: continue
+            if (item.optInt("id", -1) == id) item.put("at", at)
+        }
+        securePrefs(context).edit().putString("scheduled_reminders", saved.toString()).apply()
     }
 
     private fun removeSavedReminder(context: Context, id: Int) {
