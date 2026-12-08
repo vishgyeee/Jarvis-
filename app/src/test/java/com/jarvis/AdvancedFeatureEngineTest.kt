@@ -38,8 +38,8 @@ class AdvancedFeatureEngineTest {
 
     @Test fun voiceRoutineParserRecognizesEnglishAndHindiSteps() {
         val draft = AdvancedFeatureEngine.parseVoiceRoutine("alarm kholo aur news dikhao")
-        assertTrue(draft != null)
-        assertTrue(draft!!.alarm)
+            ?: throw AssertionError("Expected a supported routine draft")
+        assertTrue(draft.alarm)
         assertTrue(draft.news)
         assertFalse(draft.calendar)
     }
