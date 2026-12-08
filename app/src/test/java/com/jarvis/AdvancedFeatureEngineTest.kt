@@ -71,6 +71,20 @@ class AdvancedFeatureEngineTest {
         assertEquals(8, AdvancedFeatureEngine.planTask(task).size)
     }
 
+    @Test fun digitalTwinBudgetScenarioShowsTransparentArithmetic() {
+        val result = AdvancedFeatureEngine.simulateBudget(30000.0, 18000.0, 10.0)
+            ?: throw AssertionError("Expected valid scenario")
+        assertEquals(12000.0, result.baselineSurplus, 0.001)
+        assertEquals(10200.0, result.projectedSurplus, 0.001)
+        assertEquals(-1800.0, result.changeInSurplus, 0.001)
+    }
+
+    @Test fun digitalTwinRejectsInvalidOrOutOfRangeInputs() {
+        assertEquals(null, AdvancedFeatureEngine.simulateBudget(-1.0, 100.0, 0.0))
+        assertEquals(null, AdvancedFeatureEngine.simulateBudget(100.0, 50.0, 501.0))
+        assertEquals(null, AdvancedFeatureEngine.simulateBudget(Double.NaN, 50.0, 0.0))
+    }
+
     @Test fun voiceRoutineParserRecognizesEnglishAndHindiSteps() {
         val draft = AdvancedFeatureEngine.parseVoiceRoutine("alarm kholo aur news dikhao")
             ?: throw AssertionError("Expected a supported routine draft")
