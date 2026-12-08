@@ -32,5 +32,5 @@ object LongTermMemoryPolicy {
     }
 
     fun exportLines(facts: List<String>): String =
-        facts.map(::cleanFact).filter(String::isNotBlank).takeLast(MAX_ITEMS).joinToString("\\n")
+        facts.map(::cleanFact).filter(String::isNotBlank).takeLast(MAX_ITEMS).joinToString("\n")
 }
