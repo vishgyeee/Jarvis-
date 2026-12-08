@@ -107,23 +107,25 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
                     ?.lowercase(Locale.ROOT)
                     .orEmpty()
 
+                // Allow the interruption phrase without requiring the wake word.
+                if (isStopCommand(heard)) {
+                    tts?.stop()
+                    tts?.speak(
+                        "Theek hai, bolna rok diya.",
+                        TextToSpeech.QUEUE_FLUSH,
+                        null,
+                        "jarvis_stop"
+                    )
+                    scheduleNextListen(1_200L)
+                    return
+                }
+
                 if (heard.contains("jarvis") || heard.contains("जार्विस")) {
                     val command = heard
                         .replace("जार्विस", "jarvis")
                         .substringAfter("jarvis")
                         .trim()
                     if (command.isNotBlank()) {
-                        if (isStopCommand(command)) {
-                            tts?.stop()
-                            tts?.speak(
-                                "Theek hai, bolna rok diya.",
-                                TextToSpeech.QUEUE_FLUSH,
-                                null,
-                                "jarvis_stop"
-                            )
-                            scheduleNextListen(1_200L)
-                            return
-                        }
                         engine.handle(command)
                     }
                 }
