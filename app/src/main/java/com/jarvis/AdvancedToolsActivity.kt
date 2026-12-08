@@ -392,7 +392,7 @@ class AdvancedToolsActivity : Activity() {
                                 val intent = when (step.actionKey) {
                                     "OPEN_CALENDAR" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
                                     "OPEN_SETTINGS" -> Intent(android.provider.Settings.ACTION_SETTINGS)
-                                    "OPEN_CLOCK" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CLOCK)
+                                    "OPEN_CLOCK" -> Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
                                     else -> throw IllegalStateException("Unsupported action")
                                 }
                                 startActivity(intent)
