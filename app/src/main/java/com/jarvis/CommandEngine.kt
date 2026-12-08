@@ -69,6 +69,8 @@ class CommandEngine(
 
         try {
             when {
+                has(t, "subah ka setup", "morning setup", "morning routine", "daily setup") ||
+                    (has(t, "routine", "setup") && has(t, "subah", "morning")) -> runMorningSetup()
                 has(t, "torch", "flashlight") -> setTorch(!has(t, "band", "off"))
                 has(t, "volume") -> changeVolume(!has(t, "ghatao", "kam", "down"))
                 has(t, "timer") -> setTimer(t)
@@ -172,6 +174,40 @@ class CommandEngine(
             }
         } catch (e: Exception) {
             say("Boss, ye kaam nahi ho paya: ${e.message}")
+        }
+    }
+
+    // Starter multi-step routine. Android keeps opened screens in the back stack;
+    // the user reviews and confirms any calendar event in the calendar app.
+    private fun runMorningSetup() {
+        val steps = mutableListOf<String>()
+        try {
+            context.startActivity(
+                Intent(AlarmClock.ACTION_SHOW_ALARMS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            steps.add("alarms")
+        } catch (_: Exception) { }
+
+        try {
+            view("https://news.google.com/")
+            steps.add("news")
+        } catch (_: Exception) { }
+
+        try {
+            val calendarIntent = Intent(Intent.ACTION_INSERT).apply {
+                data = android.provider.CalendarContract.Events.CONTENT_URI
+                putExtra(android.provider.CalendarContract.Events.TITLE, "Morning planning")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(calendarIntent)
+            steps.add("calendar")
+        } catch (_: Exception) { }
+
+        if (steps.isEmpty()) {
+            say("Boss, morning setup ke screens nahi khul paaye.")
+        } else {
+            say("Morning setup shuru. Alarm, news aur calendar ke available screens khol diye. Calendar entry save karne se pehle details check kar lena.")
         }
     }
 
