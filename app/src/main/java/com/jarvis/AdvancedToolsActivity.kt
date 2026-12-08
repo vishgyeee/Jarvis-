@@ -370,28 +370,84 @@ class AdvancedToolsActivity : Activity() {
     }
 
     private fun research() {
-        prompt("Deep Research", "Enter a research question") { query ->
-            val cleanQuery = query.trim().take(500)
+        prompt("Deep Research", "Enter a research question (max 300 characters)") { query ->
+            val cleanQuery = query.trim().take(300)
             val plan = AdvancedFeatureEngine.researchPlan(cleanQuery)
             if (plan.isEmpty()) {
                 showText("Deep Research", "Pehle research question likho.")
                 return@prompt
             }
             AlertDialog.Builder(this)
-                .setTitle("Research plan preview")
+                .setTitle("Start Deep Research?")
                 .setMessage(
-                    "Question:\\n$cleanQuery\\n\\nGuided checklist:\\n• " +
+                    "Question:\\n$cleanQuery\\n\\nResearch checklist:\\n• " +
                         plan.joinToString("\\n• ") +
-                        "\\n\\nNote: sources abhi fetch/verify nahi hue hain. Search results ko khud check karo."
+                        "\\n\\nJarvis up to 5 Wikipedia pages fetch karega. Query internet par bheji jayegi; pages aur unke references khud verify karein."
                 )
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Open web search") { _, _ ->
-                    SafetyCenter.record(this, "RESEARCH_SEARCH_OPENED")
-                    startActivity(Intent(Intent.ACTION_WEB_SEARCH)
-                        .putExtra(android.app.SearchManager.QUERY, cleanQuery))
+                .setPositiveButton("Search sources") { _, _ ->
+                    SafetyCenter.record(this, "RESEARCH_SEARCH_STARTED")
+                    status.text = "Deep Research: searching public sources…"
+                    Thread {
+                        try {
+                            val result = ResearchRepository.search(cleanQuery)
+                            runOnUiThread { showResearchResults(result) }
+                        } catch (error: Exception) {
+                            runOnUiThread {
+                                showText("Research unavailable",
+                                    (error.message ?: "Could not retrieve sources.") +
+                                        "\\n\\nCheck internet connection and try again.")
+                            }
+                        }
+                    }.start()
                 }
                 .show()
         }
+    }
+
+    private fun showResearchResults(result: ResearchRepository.Result) {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 24, 32, 24)
+        }
+        val scroll = ScrollView(this)
+        val intro = TextView(this).apply {
+            text = "Question: ${result.question}\\n\\n${result.notice}\\n"
+            textSize = 14f
+        }
+        content.addView(intro)
+        result.sources.forEachIndexed { index, source ->
+            val heading = TextView(this).apply {
+                text = "\\n${index + 1}. ${source.title}\\n"
+                textSize = 17f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            }
+            val summary = TextView(this).apply {
+                text = source.snippet + "\\n"
+                textSize = 14f
+            }
+            val link = TextView(this).apply {
+                text = source.url
+                textSize = 13f
+                setTextColor(android.graphics.Color.rgb(35, 105, 190))
+                setOnClickListener {
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(source.url)))
+                }
+            }
+            content.addView(heading)
+            content.addView(summary)
+            content.addView(link)
+        }
+        if (result.sources.isEmpty()) {
+            content.addView(TextView(this).apply { text = "No matching pages found." })
+        }
+        scroll.addView(content)
+        AlertDialog.Builder(this)
+            .setTitle("Deep Research — ${result.sources.size} sources")
+            .setView(scroll)
+            .setPositiveButton("Done", null)
+            .show()
+        SafetyCenter.record(this, "RESEARCH_RESULTS_SHOWN")
     }
 
     private fun quietHoursMenu() {
