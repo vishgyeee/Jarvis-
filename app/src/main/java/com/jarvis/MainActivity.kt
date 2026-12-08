@@ -37,9 +37,18 @@ import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
-    private val SYSTEM = "Tum Jarvis ho, Iron Man jaisa smart aur respectful voice assistant. " +
-        "User ko 'Boss' bolo. Hinglish ya Hindi mein chhote, saaf jawab do (2-3 vaakya). " +
-        "Emoji, bullets aur markdown mat use karo."
+    private var responseStyle = 0 // 0 = balanced, 1 = concise, 2 = detailed
+
+    private fun systemPrompt(): String {
+        val style = when (responseStyle) {
+            1 -> "Jawab bahut chhota aur seedha do; zaroori baat pehle batao."
+            2 -> "Jawab ko detail mein, aasaan steps aur examples ke saath samjhao."
+            else -> "Jawab 2-3 saaf vaakyon mein do; zaroorat par chhote steps batao."
+        }
+        return "Tum Jarvis ho, ek smart aur respectful voice assistant. " +
+            "User ko Boss bolo. Hindi, English ya Hinglish mein user ki bhasha ke hisaab se jawab do. " +
+            style + " Emoji aur markdown ka istemal mat karo."
+    }
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -53,6 +62,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val client = OkHttpClient()
     private val history = JSONArray()
     private var hindi = true
+    private var responseStyle = 0 // 0 = balanced, 1 = concise, 2 = detailed
     // 0 = Claude, 1 = Gemini, 2 = OpenRouter
     private var provider = 0
 
@@ -63,6 +73,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         provider = prefs.getInt("provider", 0)
         saveMemory = prefs.getBoolean("save_memory", false)
         hindi = prefs.getBoolean("hindi", true)
+        responseStyle = prefs.getInt("response_style", 0).coerceIn(0, 2)
         if (saveMemory) {
             try {
                 val saved = JSONArray(prefs.getString("chat_history", "[]") ?: "[]")
@@ -163,7 +174,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(scroll, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         val languageButton = Button(this).apply {
-            text = "Bhasha: Hindi"
+            text = if (hindi) "Bhasha: Hindi" else "Language: English"
             setOnClickListener {
                 hindi = !hindi
                 prefs.edit().putBoolean("hindi", hindi).apply()
@@ -173,8 +184,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
 
+        val styleButton = Button(this).apply {
+            text = "Jawab ka style: " + responseStyleName()
+            setOnClickListener {
+                responseStyle = (responseStyle + 1) % 3
+                prefs.edit().putInt("response_style", responseStyle).apply()
+                text = "Jawab ka style: " + responseStyleName()
+                statusView.text = "Jarvis ka jawab dene ka style badal diya: " + responseStyleName()
+            }
+        }
+
         root.addView(providerButton)
         root.addView(languageButton)
+        root.addView(styleButton)
         root.addView(memoryToggle)
         root.addView(keyBox)
         root.addView(saveButton)
@@ -235,6 +257,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
     )
+
+    private fun responseStyleName(): String = when (responseStyle) {
+        1 -> "Short"
+        2 -> "Detailed"
+        else -> "Balanced"
+    }
 
     private fun providerName(): String = when (provider) {
         0 -> "Claude"
@@ -375,7 +403,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val body = JSONObject()
             .put("model", "claude-opus-5-5")
             .put("max_tokens", 400)
-            .put("system", SYSTEM)
+            .put("system", systemPrompt())
             .put("messages", JSONArray(history.toString()))
             .toString()
             .toRequestBody("application/json".toMediaType())
@@ -408,7 +436,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     // ---------- Gemini ----------
     private fun askGemini(userText: String, key: String) {
         val contents = JSONArray()
-        contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", SYSTEM))))
+        contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", systemPrompt()))))
         contents.put(JSONObject().put("role", "model").put("parts", JSONArray().put(JSONObject().put("text", "Theek hai Boss."))))
         for (i in 0 until history.length()) {
             val m = history.getJSONObject(i)
@@ -447,7 +475,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     // ---------- OpenRouter (Qwen / GPT / koi bhi) ----------
     private fun askOpenRouter(userText: String, key: String) {
         val messages = JSONArray()
-        messages.put(JSONObject().put("role", "system").put("content", SYSTEM))
+        messages.put(JSONObject().put("role", "system").put("content", systemPrompt()))
         for (i in 0 until history.length()) messages.put(history.getJSONObject(i))
 
         val body = JSONObject()
