@@ -380,9 +380,9 @@ class AdvancedToolsActivity : Activity() {
             AlertDialog.Builder(this)
                 .setTitle("Start Deep Research?")
                 .setMessage(
-                    "Question:\\n$cleanQuery\\n\\nResearch checklist:\\n• " +
-                        plan.joinToString("\\n• ") +
-                        "\\n\\nJarvis up to 5 Wikipedia pages fetch karega. Query internet par bheji jayegi; pages aur unke references khud verify karein."
+                    "Question:\n$cleanQuery\n\nResearch checklist:\n• " +
+                        plan.joinToString("\n• ") +
+                        "\n\nJarvis up to 5 Wikipedia pages fetch karega. Query internet par bheji jayegi; pages aur unke references khud verify karein."
                 )
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Search sources") { _, _ ->
@@ -396,7 +396,7 @@ class AdvancedToolsActivity : Activity() {
                             runOnUiThread {
                                 showText("Research unavailable",
                                     (error.message ?: "Could not retrieve sources.") +
-                                        "\\n\\nCheck internet connection and try again.")
+                                        "\n\nCheck internet connection and try again.")
                             }
                         }
                     }.start()
@@ -412,18 +412,18 @@ class AdvancedToolsActivity : Activity() {
         }
         val scroll = ScrollView(this)
         val intro = TextView(this).apply {
-            text = "Question: ${result.question}\\n\\n${result.notice}\\n"
+            text = "Question: ${result.question}\n\n${result.notice}\n"
             textSize = 14f
         }
         content.addView(intro)
         result.sources.forEachIndexed { index, source ->
             val heading = TextView(this).apply {
-                text = "\\n${index + 1}. ${source.title}\\n"
+                text = "\n${index + 1}. ${source.title}\n"
                 textSize = 17f
                 setTypeface(null, android.graphics.Typeface.BOLD)
             }
             val summary = TextView(this).apply {
-                text = source.snippet + "\\n"
+                text = source.snippet + "\n"
                 textSize = 14f
             }
             val link = TextView(this).apply {
