@@ -6,6 +6,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AdvancedFeatureEngineTest {
+    @Test fun genericAccessibilityTapAlwaysRequiresApproval() {
+        assertTrue(SafetyCenter.requiresApproval("accessibility_tap"))
+        assertTrue(SafetyCenter.requiresApproval("accessibility_tap:Open settings"))
+        assertFalse(SafetyCenter.requiresApproval("open_calendar"))
+    }
+
     @Test fun emptyTaskProducesNoPlan() {
         assertTrue(AdvancedFeatureEngine.planTask("   ").isEmpty())
     }
