@@ -114,12 +114,12 @@ Status key: **Implemented in code** means a code path exists; it does not mean v
 
 | Control | Status | Current boundary |
 |---|---|---|
-| Central safety policy | Foundation added | Classifies sensitive actions as requiring approval; this is not yet a complete interactive approval workflow. |
+| Central safety policy | Foundation added | Classifies sensitive actions as requiring approval, including generic accessibility-tap requests; exact-action one-use tokens exist for the screen preview flow. This is not yet a complete interactive approval workflow for every executor. |
 | Activity log | Added in code | Encrypted local event labels, bounded to the latest 100 entries; message bodies and API keys are not logged. |
 | Emergency kill switch | Added in code | Main screen and Advanced Tools provide stop controls; activation stops foreground voice service and blocks command handling, microphone restart and cloud AI requests until re-enabled. Device verification pending. |
 | Local-first cloud consent | Added in code | Cloud AI sending is OFF by default; user must opt in before a provider request is sent. Offline local AI is not included. |
 | Prompt-injection shield | Initial prompt boundary added | System instructions treat user text and external content as untrusted; robust structured isolation and adversarial testing remain. |
-| Accessibility tap gate | Blocked pending approval workflow | Arbitrary screen taps are denied until exact-action approval UI is implemented. |
+| Accessibility tap gate | Partial | Generic voice tap commands are denied unless an exact action is approved; screen preview uses exact-action one-use tokens. Fresh-node checks and broader device testing remain. |
 
 The Phase A foundation and reminder reboot-recovery integration are present in code on the integration branch. Automated CI has passed for earlier commits; every new commit must pass its own run. CI build success alone does not verify reboot behavior. Continue tracking each feature as partial until its acceptance criteria and device checks are met.
 
