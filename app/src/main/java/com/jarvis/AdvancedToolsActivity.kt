@@ -111,8 +111,18 @@ class AdvancedToolsActivity : Activity() {
             .setItems(labels.toTypedArray()) { _, index ->
                 when {
                     index < facts.size -> AlertDialog.Builder(this)
+                        .setTitle("Saved memory")
                         .setMessage(facts[index])
                         .setNegativeButton("Close", null)
+                        .setNeutralButton("Edit") { _, _ ->
+                            val input = EditText(this).apply { setText(facts[index]) }
+                            AlertDialog.Builder(this).setTitle("Edit memory").setView(input)
+                                .setNegativeButton("Cancel", null)
+                                .setPositiveButton("Save") { _, _ ->
+                                    val saved = LongTermMemory.update(this, index, input.text.toString())
+                                    Toast.makeText(this, if (saved) "Memory updated" else "Memory not changed", Toast.LENGTH_SHORT).show()
+                                }.show()
+                        }
                         .setPositiveButton("Delete") { _, _ -> LongTermMemory.remove(this, index); memoryMenu() }.show()
                     index == facts.size -> prompt("Add memory", "Only add a fact you want saved") {
                         val added = LongTermMemory.add(this, it)
