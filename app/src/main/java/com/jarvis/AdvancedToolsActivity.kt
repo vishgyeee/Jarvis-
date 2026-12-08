@@ -1,0 +1,236 @@
+package com.jarvis
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.os.Bundle
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import java.net.NetworkInterface
+
+class AdvancedToolsActivity : Activity() {
+    private lateinit var status: TextView
+    private val pickDocument = 71
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(28, 36, 28, 28)
+        }
+        val scroll = ScrollView(this)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        status = TextView(this).apply { text = "Advanced Jarvis tools — local-first"; textSize = 18f }
+        content.addView(status)
+        addButton(content, "Long-term memory: add / view / delete") { memoryMenu() }
+        addButton(content, "Digital Twin: profile & what-if simulation") { digitalTwin() }
+        addButton(content, "Autonomous Agent: plan-only preview") { taskPlanner() }
+        addButton(content, "Multi-Agent Team: planner / researcher / checker") { multiAgent() }
+        addButton(content, "Meeting Copilot: notes & action items") { meetingCopilot() }
+        addButton(content, "Document Vault: import encrypted text file") { chooseDocument() }
+        addButton(content, "Document Vault: search / open / delete") { vaultMenu() }
+        addButton(content, "Scam & Phishing Guard: check text/link") { scamGuard() }
+        addButton(content, "Deep Research: open web search") { research() }
+        addButton(content, "Self-Healing: run local diagnostics") { diagnostics() }
+        addButton(content, "Screen understanding settings") {
+            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        addButton(content, "GitHub Developer: open project (read-only)") {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/vishgyeee/Jarvis-")))
+        }
+        addButton(content, "Offline Mode: show available local tools") {
+            showText("Offline tools", AdvancedFeatureEngine.offlineCapabilities().joinToString("\n• ", "• "))
+        }
+        addButton(content, "Voice-print security status") {
+            showText("Voice security", "Voice-print matching is not enabled. Voice alone must never approve sensitive actions. Use Android device authentication for sensitive approvals.")
+        }
+        addButton(content, "Workflow Builder: open routine manager") {
+            showText("Workflow builder", "Routine creation and edit controls are on the main Jarvis screen. Current routines support alarm list, news and calendar draft steps.")
+        }
+        addButton(content, "Proactive Alerts: reminder status") {
+            showText("Proactive alerts", "Local voice reminders and reboot recovery are enabled in code. Android battery rules and notification permission affect delivery.")
+        }
+        addButton(content, "Hinglish Voice status") {
+            showText("Voice", "Hindi/English selection and speech interruption are available. True streaming Hinglish recognition and a low-power wake-word model are not implemented yet.")
+        }
+        addButton(content, "Safety Approval Gate status") {
+            showText("Safety gate", "Sensitive actions are classified as requiring approval. Actions without a complete exact-action confirmation UI remain blocked; no silent send, publish, merge, trade or access-control action.")
+        }
+        addButton(content, "Activity Log & Kill Switch") {
+            showText("Activity log", SafetyCenter.activityLog(this).ifEmpty { listOf("No events yet") }.joinToString("\n"))
+        }
+        addButton(content, "Close") { finish() }
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        setContentView(root)
+    }
+
+    private fun addButton(parent: LinearLayout, label: String, action: () -> Unit) {
+        parent.addView(Button(this).apply { text = label; setOnClickListener { action() } })
+    }
+
+    private fun showText(title: String, message: String) {
+        AlertDialog.Builder(this).setTitle(title).setMessage(message)
+            .setPositiveButton("OK", null).show()
+    }
+
+    private fun prompt(title: String, hint: String, action: (String) -> Unit) {
+        val input = EditText(this).apply { this.hint = hint }
+        AlertDialog.Builder(this).setTitle(title).setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue") { _, _ -> action(input.text.toString()) }.show()
+    }
+
+    private fun memoryMenu() {
+        val facts = LongTermMemory.all(this)
+        val labels = facts.mapIndexed { i, fact -> "${i + 1}. $fact" }.toMutableList()
+        labels.add("Add a memory")
+        labels.add("Clear all memories")
+        AlertDialog.Builder(this).setTitle("Encrypted local memory")
+            .setItems(labels.toTypedArray()) { _, index ->
+                when {
+                    index < facts.size -> AlertDialog.Builder(this)
+                        .setMessage(facts[index])
+                        .setNegativeButton("Close", null)
+                        .setPositiveButton("Delete") { _, _ -> LongTermMemory.remove(this, index); memoryMenu() }.show()
+                    index == facts.size -> prompt("Add memory", "Only add a fact you want saved") {
+                        val added = LongTermMemory.add(this, it)
+                        Toast.makeText(this, if (added) "Memory saved" else "Empty/already saved", Toast.LENGTH_SHORT).show()
+                    }
+                    else -> AlertDialog.Builder(this).setMessage("Delete all saved long-term memories?")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Delete") { _, _ -> LongTermMemory.clear(this); Toast.makeText(this, "Memory cleared", Toast.LENGTH_SHORT).show() }.show()
+                }
+            }.setNegativeButton("Close", null).show()
+    }
+
+    private fun digitalTwin() {
+        val prefs = getSharedPreferences("digital_twin_sim", MODE_PRIVATE)
+        val profile = EditText(this).apply { hint = "Your own goals/preferences (optional)"; setText(prefs.getString("profile", "")) }
+        val question = EditText(this).apply { hint = "What-if question" }
+        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(profile); addView(question) }
+        AlertDialog.Builder(this).setTitle("Digital Twin — simulation only")
+            .setMessage("Profile stays on this device. This is a scenario worksheet, not a prediction or a real representation of you.")
+            .setView(layout).setNegativeButton("Cancel", null)
+            .setPositiveButton("Save & simulate") { _, _ ->
+                prefs.edit().putString("profile", profile.text.toString().take(1000)).apply()
+                val answer = "Saved profile: ${profile.text.toString().take(300)}\n\nScenario: ${question.text}\n\nCompare possible outcomes, assumptions and trade-offs. No real-world action was taken."
+                showText("What-if result", answer)
+            }.show()
+    }
+
+    private fun taskPlanner() {
+        prompt("Agent task planner", "Describe the task; plan only, no actions") { task ->
+            val steps = AdvancedFeatureEngine.planTask(task)
+            showText("Plan preview — not executed", if (steps.isEmpty()) "Task likho." else
+                steps.joinToString("\n") { it.title + if (it.approvalRequired) " [APPROVAL REQUIRED]" else " [PREVIEW ONLY]" })
+            SafetyCenter.record(this, "AGENT_PLAN_PREVIEW")
+        }
+    }
+
+    private fun multiAgent() {
+        prompt("Multi-Agent Team", "What should the team analyze?") { task ->
+            val result = AdvancedFeatureEngine.multiAgentBrief(task)
+            showText("Separate agent roles (simulated)", result.entries.joinToString("\n\n") { "${it.key}: ${it.value}" })
+            SafetyCenter.record(this, "MULTI_AGENT_PREVIEW")
+        }
+    }
+
+    private fun meetingCopilot() {
+        prompt("Meeting notes", "Paste your notes; recording is not started") { notes ->
+            val actions = AdvancedFeatureEngine.meetingActionItems(notes)
+            showText("Meeting action items", if (actions.isEmpty()) "No obvious action items found.\n\nNotes are not uploaded." else actions.joinToString("\n• ", "• "))
+            SafetyCenter.record(this, "MEETING_NOTES_PROCESSED")
+        }
+    }
+
+    private fun scamGuard() {
+        prompt("Scam / phishing check", "Paste suspicious message or URL; it will not be opened") { text ->
+            val result = AdvancedFeatureEngine.assessScam(text)
+            val indicators = result.indicators.ifEmpty { listOf("No obvious pattern matched. This does not prove the message is safe.") }
+            showText(result.risk, indicators.joinToString("\n• ", "• ") + "\n\nNever share OTP, PIN or passwords. Check the sender through an official channel.")
+            SafetyCenter.record(this, "SCAM_CHECK_COMPLETED")
+        }
+    }
+
+    private fun research() {
+        prompt("Deep Research", "Enter a research question") { query ->
+            if (query.isNotBlank()) {
+                SafetyCenter.record(this, "RESEARCH_SEARCH_OPENED")
+                startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, query))
+            }
+        }
+    }
+
+    private fun diagnostics() {
+        val connected = try { NetworkInterface.getNetworkInterfaces()?.toList()?.any { it.isUp && !it.isLoopback } == true }
+            catch (_: Exception) { false }
+        val report = listOf(
+            "Kill switch: ${if (SafetyCenter.isKillSwitchActive(this)) "ACTIVE" else "OFF"}",
+            "Cloud AI consent: ${if (SafetyCenter.isCloudAiAllowed(this)) "ON" else "OFF"}",
+            "Network interface: ${if (connected) "available" else "not detected"}",
+            "Long-term memory items: ${LongTermMemory.all(this).size}",
+            "Vault documents: ${DocumentVault.list(this).size}",
+            "Recovery: bounded local checks only; no permissions or security settings changed."
+        )
+        showText("Self-healing diagnostics", report.joinToString("\n"))
+        SafetyCenter.record(this, "SELF_DIAGNOSTICS_RUN")
+    }
+
+    private fun chooseDocument() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "text/plain"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, pickDocument)
+    }
+
+    @Deprecated("Legacy callback retained for minSdk compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == pickDocument && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                val entry = DocumentVault.importText(this, uri)
+                showText("Vault saved", "${entry.name} encrypted locally (${entry.size} bytes).")
+            } catch (e: Exception) {
+                showText("Import failed", e.message ?: "File import failed.")
+            }
+        }
+    }
+
+    private fun vaultMenu() {
+        val entries = DocumentVault.list(this)
+        if (entries.isEmpty()) { showText("Vault", "No documents yet."); return }
+        AlertDialog.Builder(this).setTitle("Encrypted documents")
+            .setItems(entries.map { "${it.name} (${it.size} bytes)" }.toTypedArray()) { _, index ->
+                val entry = entries[index]
+                AlertDialog.Builder(this).setTitle(entry.name)
+                    .setItems(arrayOf("Open / search text", "Delete")) { _, action ->
+                        if (action == 0) {
+                            try {
+                                val text = DocumentVault.readText(this, entry.id)
+                                prompt("Search within ${entry.name}", "Search term") { term ->
+                                    val at = text.indexOf(term, ignoreCase = true)
+                                    showText("Document result", if (term.isBlank()) text.take(4000)
+                                        else if (at < 0) "No match found." else text.substring((at - 300).coerceAtLeast(0), (at + term.length + 500).coerceAtMost(text.length)))
+                                }
+                            } catch (e: Exception) { showText("Cannot open", e.message ?: "Vault error") }
+                        } else {
+                            AlertDialog.Builder(this).setMessage("Delete this encrypted document?")
+                                .setNegativeButton("Cancel", null)
+                                .setPositiveButton("Delete") { _, _ -> DocumentVault.delete(this, entry.id); Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show() }.show()
+                        }
+                    }.show()
+            }.setNegativeButton("Close", null).show()
+    }
+}
