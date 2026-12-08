@@ -48,16 +48,20 @@ object SafetyCenter {
     }
 
     internal fun requiresApproval(action: String): Boolean {
-        val normalized = action.lowercase()
-        return normalized in setOf(
+        val normalized = action.trim().lowercase()
+            .replace(Regex("[\\\\s-]+"), "_")
+        if (normalized.isBlank()) return true
+        val protectedActions = listOf(
             "send_message", "send_email", "place_call", "delete_file", "write_file",
             "github_merge", "publish_release", "purchase", "trade", "unlock_door",
-            "control_vehicle", "share_document"
-        ) || normalized == "accessibility_tap" || normalized.startsWith("accessibility_tap:")
+            "control_vehicle", "share_document", "accessibility_tap"
+        )
+        return protectedActions.any { normalized == it || normalized.startsWith("$it:") ||
+            normalized.startsWith("$it_") }
     }
 
     fun evaluate(context: Context, action: String): Decision {
-        if (isKillSwitchActive(context)) return Decision.DENY
+        if (isKillSwitchActive(context) || action.isBlank()) return Decision.DENY
         return if (requiresApproval(action)) Decision.REQUIRE_APPROVAL else Decision.ALLOW
     }
 
