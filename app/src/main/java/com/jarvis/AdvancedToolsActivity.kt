@@ -412,13 +412,13 @@ class AdvancedToolsActivity : Activity() {
         }
         val scroll = ScrollView(this)
         val intro = TextView(this).apply {
-            text = "Question: ${result.question}\n\n${result.notice}\n"
+            text = "Question: ${result.question}\nSources found: ${result.wikiCount} Wikipedia + ${result.paperCount} Crossref records\n\n${result.notice}\n"
             textSize = 14f
         }
         content.addView(intro)
         result.sources.forEachIndexed { index, source ->
             val heading = TextView(this).apply {
-                text = "\n${index + 1}. ${source.title}\n"
+                text = "\n${index + 1}. [${source.kind}]${if (source.published.isNotBlank()) " — ${source.published}" else ""}\n${source.title}\n"
                 textSize = 17f
                 setTypeface(null, android.graphics.Typeface.BOLD)
             }
