@@ -37,6 +37,23 @@ object AdvancedFeatureEngine {
         }
     }
 
+    data class BudgetScenario(
+        val baselineSurplus: Double,
+        val projectedSurplus: Double,
+        val changeInSurplus: Double
+    )
+
+    /** A transparent arithmetic worksheet, not a forecast or financial recommendation. */
+    fun simulateBudget(monthlyIncome: Double, monthlyExpense: Double, expenseChangePercent: Double): BudgetScenario? {
+        if (!monthlyIncome.isFinite() || !monthlyExpense.isFinite() ||
+            !expenseChangePercent.isFinite() || monthlyIncome < 0.0 || monthlyExpense < 0.0 ||
+            expenseChangePercent !in -100.0..500.0) return null
+        val baseline = monthlyIncome - monthlyExpense
+        val projectedExpense = monthlyExpense * (1.0 + expenseChangePercent / 100.0)
+        val projected = monthlyIncome - projectedExpense
+        return BudgetScenario(baseline, projected, projected - baseline)
+    }
+
     data class RoutineDraft(val alarm: Boolean, val news: Boolean, val calendar: Boolean) {
         fun hasSteps(): Boolean = alarm || news || calendar
     }
