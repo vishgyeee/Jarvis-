@@ -13,6 +13,8 @@ class AdvancedFeatureEngineTest {
         assertEquals(null, AdvancedFeatureEngine.supportedReversibleAction("send message"))
         assertEquals(null, AdvancedFeatureEngine.supportedReversibleAction("delete files"))
         assertEquals(null, AdvancedFeatureEngine.supportedReversibleAction("search the web"))
+        assertTrue(AdvancedFeatureEngine.planTask("मैसेज भेज दो").single().approvalRequired)
+        assertTrue(AdvancedFeatureEngine.planTask("paise transfer karo").single().approvalRequired)
     }
 
     @Test fun agentPlanMarksUnsupportedAndSensitiveStepsAsNonRunnable() {
