@@ -21,6 +21,7 @@ object AdvancedFeatureEngine {
 
     private fun needsApproval(step: String): Boolean {
         val value = step.lowercase().trim()
+        if (SafetyCenter.requiresApproval(step)) return true
         if (sensitivePhrases.any { value.contains(it) }) return true
         val words = Regex("[\\p{L}\\p{N}_]+").findAll(value).map { it.value }.toSet()
         return words.any { it in sensitiveWords }
