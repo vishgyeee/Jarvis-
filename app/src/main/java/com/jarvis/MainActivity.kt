@@ -37,7 +37,6 @@ import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
-    private var responseStyle = 0 // 0 = balanced, 1 = concise, 2 = detailed
 
     private fun systemPrompt(): String {
         val style = when (responseStyle) {
