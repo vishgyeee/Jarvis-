@@ -12,6 +12,17 @@ class AdvancedFeatureEngineTest {
         assertFalse(SafetyCenter.requiresApproval("open_calendar"))
     }
 
+    @Test fun approvalPolicyNormalizesSensitiveActionNamesAndParameters() {
+        assertTrue(SafetyCenter.requiresApproval(" SEND MESSAGE "))
+        assertTrue(SafetyCenter.requiresApproval("send-message:contact-123"))
+        assertTrue(SafetyCenter.requiresApproval("github_merge:pull-request-11"))
+        assertTrue(SafetyCenter.requiresApproval("share document:report"))
+        assertTrue(SafetyCenter.requiresApproval("accessibility tap:Delete"))
+        assertTrue(SafetyCenter.requiresApproval(""))
+        assertFalse(SafetyCenter.requiresApproval("open_calendar"))
+        assertFalse(SafetyCenter.requiresApproval("show_weather"))
+    }
+
     @Test fun quietHoursSupportsOvernightAndDaytimeWindows() {
         assertTrue(QuietHours.isQuietMinute(23 * 60, 22 * 60, 7 * 60))
         assertTrue(QuietHours.isQuietMinute(6 * 60 + 59, 22 * 60, 7 * 60))
