@@ -237,7 +237,20 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            tts?.setLanguage(Locale("hi", "IN"))
+            val securePrefs = EncryptedSharedPreferences.create(
+                this,
+                "jarvis_secure",
+                MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+            val useHindi = securePrefs.getBoolean("hindi", true)
+            val language = if (useHindi) Locale("hi", "IN") else Locale("en", "IN")
+            val result = tts?.setLanguage(language)
+            if (result == TextToSpeech.LANG_MISSING_DATA ||
+                result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts?.setLanguage(Locale.US)
+            }
         }
     }
 
