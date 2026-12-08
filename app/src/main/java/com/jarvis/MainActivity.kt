@@ -2,6 +2,7 @@ package com.jarvis
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -197,6 +198,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(languageButton)
         root.addView(styleButton)
         root.addView(memoryToggle)
+        val clearMemoryButton = Button(this).apply {
+            text = "Saved chat memory clear karo"
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Chat memory clear karein?")
+                    .setMessage("Saved chat history is device se permanently clear ho jayegi. API keys aur baaki settings nahi hatengi.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Clear") { _, _ ->
+                        while (history.length() > 0) history.remove(0)
+                        prefs.edit().remove("chat_history").apply()
+                        statusView.text = "Saved chat memory clear kar di gayi."
+                    }
+                    .show()
+            }
+        }
+        root.addView(clearMemoryButton)
         root.addView(keyBox)
         root.addView(saveButton)
         root.addView(micButton)
