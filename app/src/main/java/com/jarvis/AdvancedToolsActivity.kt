@@ -105,6 +105,7 @@ class AdvancedToolsActivity : Activity() {
         val facts = LongTermMemory.all(this)
         val labels = facts.mapIndexed { i, fact -> "${i + 1}. $fact" }.toMutableList()
         labels.add("Add a memory")
+        labels.add("Export memories to clipboard")
         labels.add("Clear all memories")
         AlertDialog.Builder(this).setTitle("Encrypted local memory")
             .setItems(labels.toTypedArray()) { _, index ->
@@ -116,6 +117,12 @@ class AdvancedToolsActivity : Activity() {
                     index == facts.size -> prompt("Add memory", "Only add a fact you want saved") {
                         val added = LongTermMemory.add(this, it)
                         Toast.makeText(this, if (added) "Memory saved" else "Empty/already saved", Toast.LENGTH_SHORT).show()
+                    }
+                    index == facts.size + 1 -> {
+                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Jarvis memories", facts.joinToString(System.lineSeparator())))
+                        Toast.makeText(this, "Memories copied to clipboard", Toast.LENGTH_LONG).show()
+                        SafetyCenter.record(this, "LONG_TERM_MEMORY_EXPORTED")
                     }
                     else -> AlertDialog.Builder(this).setMessage("Delete all saved long-term memories?")
                         .setNegativeButton("Cancel", null)
