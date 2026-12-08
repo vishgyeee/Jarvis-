@@ -362,6 +362,7 @@ class CommandEngine(
         val message = t.substring(match.range.last + 1)
             .replace(Regex("^(\\s*(to|ki|ke liye|remind|mujhe)\\s*)+"), "")
             .replace(Regex("\\s+baad$"), "")
+            .replace(Regex("\\s+remind$"), "")
             .trim()
             .ifBlank { "Aapka Jarvis reminder" }
         val id = (System.currentTimeMillis() and 0x7fffffff).toInt()
