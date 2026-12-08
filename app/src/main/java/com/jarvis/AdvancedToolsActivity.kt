@@ -42,6 +42,7 @@ class AdvancedToolsActivity : Activity() {
         addButton(content, "Scam & Phishing Guard: check text/link") { scamGuard() }
         addButton(content, "Deep Research: open web search") { research() }
         addButton(content, "Self-Healing: run local diagnostics") { diagnostics() }
+        addButton(content, "Screen preview & exact-action approved tap") { screenControls() }
         addButton(content, "Screen understanding settings") {
             startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
@@ -192,6 +193,44 @@ class AdvancedToolsActivity : Activity() {
         SafetyCenter.record(this, "SELF_DIAGNOSTICS_RUN")
     }
 
+    private fun screenControls() {
+        val service = JarvisAccessibilityService.instance
+        if (service == null) {
+            showText("Screen tools", "Pehle Android Accessibility Settings mein Jarvis service manually enable karo.")
+            return
+        }
+        val screenText = service.readScreen().take(5000)
+        val assessment = PromptInjectionShield.assess(screenText)
+        val warning = if (assessment.suspicious) "\n\nPossible prompt-injection phrases: " + assessment.indicators.joinToString() else ""
+        AlertDialog.Builder(this).setTitle("Current screen preview")
+            .setMessage(PromptInjectionShield.asQuotedData("visible screen", screenText).take(6500) + warning)
+            .setPositiveButton("Tap a visible text label") { _, _ ->
+                prompt("Exact screen label", "Type the exact visible label to tap") { target ->
+                    val clean = target.trim().take(120)
+                    if (clean.isBlank()) return@prompt
+                    val exactAction = "accessibility_tap:" + clean.lowercase(java.util.Locale.ROOT)
+                    if (SafetyCenter.evaluate(this, exactAction) != SafetyCenter.Decision.REQUIRE_APPROVAL) {
+                        showText("Blocked", "Safety policy did not allow this screen action.")
+                        return@prompt
+                    }
+                    AlertDialog.Builder(this)
+                        .setTitle("Confirm exact screen action")
+                        .setMessage("Jarvis will tap only this visible label:\n\n" + clean + "\n\nCancel if the screen or target has changed.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Approve this tap") { _, _ ->
+                            val token = SafetyCenter.issueOneTimeApproval(this, exactAction, true)
+                            val approved = token != null && SafetyCenter.consumeOneTimeApproval(this, exactAction, token)
+                            if (!approved) showText("Blocked", "Approval expired or could not be verified.")
+                            else {
+                                val ok = JarvisAccessibilityService.instance?.tapByText(clean) == true
+                                SafetyCenter.record(this, if (ok) "APPROVED_ACCESSIBILITY_TAP" else "ACCESSIBILITY_TAP_TARGET_NOT_FOUND")
+                                showText("Screen action", if (ok) "Approved tap performed on: " + clean else "Label not found; nothing tapped.")
+                            }
+                        }.show()
+                }
+            }.setNegativeButton("Close", null).show()
+        SafetyCenter.record(this, "USER_INITIATED_SCREEN_PREVIEW")
+    }
     private fun chooseDocument() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
