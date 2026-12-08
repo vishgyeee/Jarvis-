@@ -125,3 +125,37 @@ The Phase A foundation and reminder reboot-recovery integration are present in c
 
 ## Current repository baseline (reviewed)
 The existing Android project has a basic activity, a command engine, an accessibility service, a foreground speech service, provider API calls, and a GitHub Actions debug-APK workflow. Several roadmap items are not implemented yet. Do not describe them as completed until code and device tests verify them.
+
+## Advanced 20-feature implementation progress (integration branch)
+
+This status is code-level only. No row is considered device-verified until it is tested on the target phone.
+
+| # | Feature | Current implementation | Remaining work |
+|---|---|---|---|
+| 1 | Autonomous Agent Mode | Bounded visible task-plan preview; sensitive steps flagged | Safe reversible-action executor, cancellation and approval wiring |
+| 2 | Long-Term Memory | Encrypted user-controlled add/view/delete/clear/export; 100-item cap | Edit UI, retention controls and restore/export validation |
+| 3 | Safety Approval Gate | Central allow/ask/deny policy plus expiring one-use exact-action tokens; screen tap confirmation UI | Wire every consequential executor to token consumption and add adversarial tests |
+| 4 | Digital Twin Mode | Encrypted profile and labelled what-if worksheet | Real scenario model, assumptions and comparison outputs |
+| 5 | Self-Healing Jarvis | Bounded voice-recognition retries (max 5) and local diagnostics | Crash persistence, recovery queue and device-specific recovery tests |
+| 6 | Screen Understanding + Computer Control | User-initiated screen preview; accessibility tap requires exact visible-label approval | More UI actions, node freshness checks and accessibility device tests |
+| 7 | Local-First Privacy | Encrypted memory, vault, profile, log; cloud AI consent defaults OFF | Data export/delete audit, privacy dashboard and network inspection |
+| 8 | Prompt-Injection Shield | Screens and vault text are labelled untrusted; common injection phrases flagged | Apply structured boundaries to every provider, web and tool input; adversarial tests |
+| 9 | Deep Research Mode | User-initiated web search entry point | Source collection, evidence synthesis, citations and uncertainty labels |
+| 10 | Meeting Copilot | User-pasted notes -> action-item extraction; no covert recording | Agenda templates, consent-first recording/transcription and reminder linking |
+| 11 | Personal Document Vault | User-selected text import, AES-GCM Keystore encryption, local search/open/delete | More formats, export, index integrity and large-file/device tests |
+| 12 | Multi-Agent Team | Planner/researcher/checker role preview | Actual isolated agents, scoped tools, shared approval gate and orchestration tests |
+| 13 | Hinglish Real-Time Voice | Hindi/English selection, stop command and TTS speed control | Reliable mixed-language recognition, streaming and wake-word engine |
+| 14 | Voice-Print Security | Explicitly reports not enabled; voice alone never authenticates | Optional on-device speaker signal plus spoof testing; device auth remains mandatory |
+| 15 | GitHub Auto Developer | Opens repository read-only | Authenticated issue/file review, patch preview and CI integration; no silent merge |
+| 16 | Scam & Phishing Guard | Local heuristic checks for pressure, OTP/password and shortened-link indicators | Reputation/source checks, file analysis and false-positive evaluation |
+| 17 | Proactive Alerts | Local reminders, reboot recovery, notification permission and 22:00–07:00 quiet hours | Quiet-hours customization, categories and device delivery tests |
+| 18 | Voice Workflow Builder | Custom routine create/list/edit/delete/invoke controls | Voice-to-routine creation, arbitrary safe steps, preview and undo |
+| 19 | Offline Mode | Basic local commands and explicit capability disclosure | Cached knowledge and offline speech/model integration |
+| 20 | Activity Log + Kill Switch | Encrypted bounded event log, clear control, emergency stop and approval invalidation | Verify every background job/listener is cancelled and test on device |
+
+### Integrated verification status
+
+- Reminder Recovery Build #49 passed on its integration commit.
+- Advanced Tools CI build and unit tests passed on earlier feature commits; newer commits (screen approval, quiet hours, bounded voice retries and memory export) are still running their own CI checks.
+- A previous Build #50 retry passed after Maven Central temporarily returned HTTP 429. This does not verify later commits.
+- No target-phone installation, reboot, notification, accessibility or voice test has yet been recorded.
