@@ -100,7 +100,7 @@ Status key: **Implemented in code** means a code path exists; it does not mean v
 | Persistent conversation memory | Partial | Optional encrypted local chat history; preference learning and memory controls need more work. |
 | Routines / multi-step actions | Basic custom routine management added in code | Users can create, list, edit, delete and invoke named routines with alarm-list, Google News and calendar-draft steps. Morning Setup is also available. Arbitrary app/action steps, reliable step orchestration and device testing remain planned. |
 | Smart-home / car / PC integration | Planned | Requires compatible authenticated services and companion software. |
-| Reminders, meetings and booking integrations | Local voice reminders added in code | Can schedule a local notification by relative time (seconds/minutes/hours); notification permission may be required and scheduled reminders are not restored after device reboot. Calendar/meeting drafts and external booking integrations remain partial/planned. |
+| Reminders, meetings and booking integrations | Local voice reminders with reboot recovery added in code | Relative-time reminders are stored in encrypted preferences and restored after BOOT_COMPLETED; a visible control requests Android 13+ notification permission. Android battery restrictions may delay inexact alarms; force-stop can defer boot broadcasts. Calendar/meeting drafts and external booking integrations remain partial/planned. |
 | Offline AI / low-battery mode | Planned | Basic offline commands and a real low-power wake-word engine are not yet implemented. |
 | CI debug APK | Implemented in CI | Latest workflow run for commit `ef6ce5b` succeeded; newer commits must pass their own run. |
 | Real-device release testing | Not verified | Must be tested on the target phone before calling the app release-ready. |
@@ -121,7 +121,7 @@ Status key: **Implemented in code** means a code path exists; it does not mean v
 | Prompt-injection shield | Initial prompt boundary added | System instructions treat user text and external content as untrusted; robust structured isolation and adversarial testing remain. |
 | Accessibility tap gate | Blocked pending approval workflow | Arbitrary screen taps are denied until exact-action approval UI is implemented. |
 
-This phase has not been build-verified or tested on the target phone yet. CI build success is required before any code status is promoted to verified.
+The Phase A foundation and reminder reboot-recovery integration are present in code on the integration branch. Automated build and target-phone tests are still pending; CI build success alone does not verify reboot behavior.
 
 ## Current repository baseline (reviewed)
 The existing Android project has a basic activity, a command engine, an accessibility service, a foreground speech service, provider API calls, and a GitHub Actions debug-APK workflow. Several roadmap items are not implemented yet. Do not describe them as completed until code and device tests verify them.
