@@ -60,6 +60,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val prefs = getSharedPreferences("jarvis", Context.MODE_PRIVATE)
         provider = prefs.getInt("provider", 0)
         saveMemory = prefs.getBoolean("save_memory", false)
+        hindi = prefs.getBoolean("hindi", true)
         if (saveMemory) {
             try {
                 val saved = JSONArray(prefs.getString("chat_history", "[]") ?: "[]")
@@ -163,6 +164,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "Bhasha: Hindi"
             setOnClickListener {
                 hindi = !hindi
+                prefs.edit().putBoolean("hindi", hindi).apply()
                 text = if (hindi) "Bhasha: Hindi" else "Language: English"
                 statusView.text = if (hindi) "Ab Hindi speech recognition chalu hai." else "English speech recognition is now active."
             }
@@ -350,6 +352,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun showError(msg: String) {
         if (history.length() > 0) history.remove(history.length() - 1)
+        saveHistory()
         statusView.text = statusView.text.toString() + "\n\n$msg"
     }
 
