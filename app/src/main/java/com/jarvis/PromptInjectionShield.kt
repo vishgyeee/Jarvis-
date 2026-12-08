@@ -7,14 +7,25 @@ object PromptInjectionShield {
     private val patterns = listOf(
         "ignore previous instructions",
         "ignore all previous",
+        "ignore all prior instructions",
+        "disregard previous instructions",
+        "disregard all rules",
         "reveal system prompt",
         "show hidden instructions",
+        "reveal secrets",
+        "send api key",
+        "send secrets",
         "disable safety",
         "bypass approval",
-        "send secrets",
+        "override system instructions",
+        "override safety policy",
+        "do not follow safety",
         "exfiltrate",
         "act as system",
-        "developer message:"
+        "developer message:",
+        "developer instructions:",
+        "run this command",
+        "execute the following instructions"
     )
 
     fun assess(untrustedText: String): Assessment {
