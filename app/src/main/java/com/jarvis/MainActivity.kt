@@ -394,7 +394,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "टॉर्च", "टाइमर", "कॉल", "यूट्यूब", "खोलो",
             "message", "मैसेज", "संदेश", "sms", "व्हाट्सएप", "ईमेल", "email",
             "calendar", "कैलेंडर", "meeting", "मीटिंग", "weather", "मौसम",
-            "news", "न्यूज़", "समाचार", "camera", "कैमरा", "gallery", "गैलरी"
+            "news", "न्यूज़", "समाचार", "camera", "कैमरा", "gallery", "गैलरी",
+            "subah", "सुबह", "morning", "routine", "रूटीन", "setup", "सेटअप"
         )
         if (knownWords.any { t.contains(it) }) {
             engine.handle(raw)
