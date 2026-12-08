@@ -49,7 +49,7 @@ object SafetyCenter {
 
     internal fun requiresApproval(action: String): Boolean {
         val normalized = action.trim().lowercase()
-            .replace(Regex("[\\\\s-]+"), "_")
+            .replace(" ", "_").replace("-", "_")
         if (normalized.isBlank()) return true
         val protectedActions = listOf(
             "send_message", "send_email", "place_call", "delete_file", "write_file",
