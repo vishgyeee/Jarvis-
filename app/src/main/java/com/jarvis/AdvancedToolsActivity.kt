@@ -371,10 +371,26 @@ class AdvancedToolsActivity : Activity() {
 
     private fun research() {
         prompt("Deep Research", "Enter a research question") { query ->
-            if (query.isNotBlank()) {
-                SafetyCenter.record(this, "RESEARCH_SEARCH_OPENED")
-                startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, query))
+            val cleanQuery = query.trim().take(500)
+            val plan = AdvancedFeatureEngine.researchPlan(cleanQuery)
+            if (plan.isEmpty()) {
+                showText("Deep Research", "Pehle research question likho.")
+                return@prompt
             }
+            AlertDialog.Builder(this)
+                .setTitle("Research plan preview")
+                .setMessage(
+                    "Question:\\n$cleanQuery\\n\\nGuided checklist:\\n• " +
+                        plan.joinToString("\\n• ") +
+                        "\\n\\nNote: sources abhi fetch/verify nahi hue hain. Search results ko khud check karo."
+                )
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Open web search") { _, _ ->
+                    SafetyCenter.record(this, "RESEARCH_SEARCH_OPENED")
+                    startActivity(Intent(Intent.ACTION_WEB_SEARCH)
+                        .putExtra(android.app.SearchManager.QUERY, cleanQuery))
+                }
+                .show()
         }
     }
 
