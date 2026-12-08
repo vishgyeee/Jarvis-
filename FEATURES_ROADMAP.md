@@ -155,7 +155,8 @@ This status is code-level only. No row is considered device-verified until it is
 
 ### Integrated verification status
 
-- Reminder Recovery Build #49 passed on its integration commit.
-- Advanced Tools CI build and unit tests passed on earlier feature commits; newer commits (screen approval, quiet hours, bounded voice retries and memory export) are still running their own CI checks.
-- A previous Build #50 retry passed after Maven Central temporarily returned HTTP 429. This does not verify later commits.
-- No target-phone installation, reboot, notification, accessibility or voice test has yet been recorded.
+- Builds #78–#85 passed on earlier advanced-feature commits.
+- Builds #86–#90 exposed a regression in the hardened action-name policy and its new tests. The policy normalization was simplified and corrected.
+- Builds #91–#94 passed after the correction; the latest run includes the privacy center, custom quiet-hours UI and roadmap updates.
+- Latest CI run #94 completed successfully, including `testDebugUnitTest`, `assembleDebug` and APK artifact upload.
+- No target-phone installation, reboot, notification, accessibility or voice test has yet been recorded. CI success is not a substitute for device testing.
