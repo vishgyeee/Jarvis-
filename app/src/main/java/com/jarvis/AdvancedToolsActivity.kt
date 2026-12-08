@@ -382,10 +382,14 @@ class AdvancedToolsActivity : Activity() {
                 .setMessage(
                     "Question:\n$cleanQuery\n\nResearch checklist:\n• " +
                         plan.joinToString("\n• ") +
-                        "\n\nJarvis up to 5 Wikipedia pages fetch karega. Query internet par bheji jayegi; pages aur unke references khud verify karein."
+                        "\n\nJarvis up to 5 Wikipedia pages aur 5 Crossref records dhoondhega. Query internet par bheji jayegi."
                 )
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Search sources") { _, _ ->
+                    if (SafetyCenter.isKillSwitchActive(this)) {
+                        showText("Deep Research blocked", "Emergency Stop active hai.")
+                        return@setPositiveButton
+                    }
                     SafetyCenter.record(this, "RESEARCH_SEARCH_STARTED")
                     status.text = "Deep Research: searching public sources…"
                     Thread {
@@ -442,12 +446,100 @@ class AdvancedToolsActivity : Activity() {
             content.addView(TextView(this).apply { text = "No matching pages found." })
         }
         scroll.addView(content)
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Deep Research — ${result.sources.size} sources")
             .setView(scroll)
             .setPositiveButton("Done", null)
+            .apply {
+                if (result.sources.isNotEmpty()) {
+                    setNeutralButton("Generate AI report") { _, _ -> confirmResearchSynthesis(result) }
+                }
+            }
             .show()
         SafetyCenter.record(this, "RESEARCH_RESULTS_SHOWN")
+    }
+
+    private fun confirmResearchSynthesis(result: ResearchRepository.Result) {
+        if (SafetyCenter.isKillSwitchActive(this)) {
+            showText("AI report blocked", "Emergency Stop active hai.")
+            return
+        }
+        if (!SafetyCenter.isCloudAiAllowed(this)) {
+            SafetyCenter.record(this, "RESEARCH_AI_BLOCKED_NO_CLOUD_CONSENT")
+            showText("Cloud AI is OFF", "AI report banane ke liye pehle Main screen par Cloud AI consent ON karo. Source search alag se kaam karta hai.")
+            return
+        }
+        val prefs = EncryptedSharedPreferences.create(
+            this, "jarvis_secure",
+            MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+        val provider = prefs.getInt("provider", 0).coerceIn(0, 2)
+        val providerName = when (provider) { 0 -> "Claude"; 1 -> "Gemini"; else -> "OpenRouter" }
+        val apiKey = prefs.getString("key_$provider", "").orEmpty()
+        if (apiKey.isBlank()) {
+            showText("API key missing", "Selected provider ($providerName) ki API key Main screen par save karo. API key report mein display nahi hogi.")
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Send sources to $providerName?")
+            .setMessage(
+                "AI report banane ke liye research question aur milne wale source titles, excerpts aur links selected cloud AI provider ko bheje jayenge. Passwords, OTP ya private documents include mat karo. Report ko original links se verify karna hoga."
+            )
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("I agree — generate report") { _, _ ->
+                if (SafetyCenter.isKillSwitchActive(this) || !SafetyCenter.isCloudAiAllowed(this)) {
+                    showText("AI report blocked", "Safety setting badal gayi hai; request nahi bheji.")
+                    return@setPositiveButton
+                }
+                SafetyCenter.record(this, "RESEARCH_AI_REPORT_SENT")
+                status.text = "Deep Research: $providerName is preparing a cited report…"
+                Thread {
+                    try {
+                        val report = ResearchRepository.synthesize(result.question, result.sources, provider, apiKey)
+                        runOnUiThread { showResearchReport(result, report) }
+                    } catch (error: Exception) {
+                        runOnUiThread {
+                            showText("AI report unavailable",
+                                (error.message ?: "Could not generate report.") +
+                                    "\n\nCheck provider key, quota and internet connection.")
+                        }
+                    }
+                }.start()
+            }
+            .show()
+    }
+
+    private fun showResearchReport(result: ResearchRepository.Result, report: String) {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 24, 32, 24)
+        }
+        content.addView(TextView(this).apply {
+            text = report
+            textSize = 15f
+            setTextIsSelectable(true)
+        })
+        content.addView(TextView(this).apply {
+            text = "\n\nSources used (open to verify):"
+            textSize = 16f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        })
+        result.sources.forEachIndexed { index, source ->
+            content.addView(TextView(this).apply {
+                text = "[${index + 1}] ${source.title}\n${source.url}\n"
+                textSize = 13f
+                setTextColor(android.graphics.Color.rgb(35, 105, 190))
+                setOnClickListener {
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(source.url)))
+                }
+            })
+        }
+        val scroll = ScrollView(this).apply { addView(content) }
+        AlertDialog.Builder(this).setTitle("Deep Research — AI report")
+            .setView(scroll).setPositiveButton("Done", null).show()
+        SafetyCenter.record(this, "RESEARCH_AI_REPORT_SHOWN")
     }
 
     private fun quietHoursMenu() {
