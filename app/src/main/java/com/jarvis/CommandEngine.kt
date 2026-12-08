@@ -260,15 +260,21 @@ class CommandEngine(
     private fun composeMessage(t: String) {
         val body = query(t, "message", "sms", "whatsapp", "send", "text")
         val intent = if (has(t, "whatsapp")) {
-            val url = "https://wa.me/" +
-                if (body.isNotBlank()) "?text=" + Uri.encode(body) else ""
-            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                if (body.isNotBlank()) putExtra(Intent.EXTRA_TEXT, body)
+                setPackage("com.whatsapp")
+            }
         } else {
             Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).apply {
                 if (body.isNotBlank()) putExtra("sms_body", body)
             }
         }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        context.startActivity(
+            if (has(t, "whatsapp")) Intent.createChooser(intent, "WhatsApp par share karein")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            else intent
+        )
         say("Message draft khol diya. Bhejne se pehle aap check kar lena.")
     }
 
