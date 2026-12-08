@@ -171,7 +171,7 @@ class AdvancedToolsActivity : Activity() {
     }
 
     private fun diagnostics() {
-        val connected = try { NetworkInterface.getNetworkInterfaces()?.toList()?.any { it.isUp && !it.isLoopback } == true }
+        val connected = try { java.util.Collections.list(NetworkInterface.getNetworkInterfaces())?.any { it.isUp && !it.isLoopback } == true }
             catch (_: Exception) { false }
         val report = listOf(
             "Kill switch: ${if (SafetyCenter.isKillSwitchActive(this)) "ACTIVE" else "OFF"}",
