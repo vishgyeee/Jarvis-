@@ -130,25 +130,27 @@ $references
         }
     }
 
-    private fun searchCrossref(question: String): List<Source> = try {
-        val encoded = URLEncoder.encode(question, "UTF-8")
-        val json = getJson("https://api.crossref.org/works?query.bibliographic=$encoded&rows=5&select=title,author,published,DOI,URL,publisher,abstract")
-        val items = json.optJSONObject("message")?.optJSONArray("items") ?: return emptyList()
-        (0 until items.length()).mapNotNull { index ->
-            val item = items.optJSONObject(index) ?: return@mapNotNull null
-            val title = item.optJSONArray("title")?.optString(0)?.trim().orEmpty()
-            if (title.isBlank()) return@mapNotNull null
-            val abstract = item.optString("abstract").replace(Regex("<[^>]*>"), " ")
-                .replace(Regex("\\s+"), " ").trim().take(1200)
-            val doi = item.optString("DOI").takeIf { it.isNotBlank() }
-            val url = doi?.let { "https://doi.org/$it" }
-                ?: item.optString("URL").takeIf { it.startsWith("https://") } ?: return@mapNotNull null
-            val date = item.optJSONObject("published")?.optJSONArray("date-parts")?.optJSONArray(0)
-            val year = date?.optInt(0, 0)?.takeIf { it > 0 }?.toString().orEmpty()
-            Source(title, abstract.ifBlank { "Abstract not supplied by Crossref; open the publication link." },
-                url, "Crossref scholarly record", year)
-        }
-    } catch (_: Exception) { emptyList() }
+    private fun searchCrossref(question: String): List<Source> {
+        return try {
+            val encoded = URLEncoder.encode(question, "UTF-8")
+            val json = getJson("https://api.crossref.org/works?query.bibliographic=$encoded&rows=5&select=title,author,published,DOI,URL,publisher,abstract")
+            val items = json.optJSONObject("message")?.optJSONArray("items") ?: return emptyList()
+            (0 until items.length()).mapNotNull { index ->
+                val item = items.optJSONObject(index) ?: return@mapNotNull null
+                val title = item.optJSONArray("title")?.optString(0)?.trim().orEmpty()
+                if (title.isBlank()) return@mapNotNull null
+                val abstract = item.optString("abstract").replace(Regex("<[^>]*>"), " ")
+                    .replace(Regex("\\s+"), " ").trim().take(1200)
+                val doi = item.optString("DOI").takeIf { it.isNotBlank() }
+                val url = doi?.let { "https://doi.org/$it" }
+                    ?: item.optString("URL").takeIf { it.startsWith("https://") } ?: return@mapNotNull null
+                val date = item.optJSONObject("published")?.optJSONArray("date-parts")?.optJSONArray(0)
+                val year = date?.optInt(0, 0)?.takeIf { it > 0 }?.toString().orEmpty()
+                Source(title, abstract.ifBlank { "Abstract not supplied by Crossref; open the publication link." },
+                    url, "Crossref scholarly record", year)
+            }
+        } catch (_: Exception) { emptyList() }
+    }
 
     private fun getJson(url: String): JSONObject {
         val request = Request.Builder().url(url).header("User-Agent", "JarvisAndroidResearch/1.0 (personal research assistant)")
