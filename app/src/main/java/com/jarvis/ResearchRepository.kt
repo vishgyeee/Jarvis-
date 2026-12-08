@@ -15,13 +15,17 @@ object ResearchRepository {
     data class Source(
         val title: String,
         val snippet: String,
-        val url: String
+        val url: String,
+        val kind: String,
+        val published: String
     )
 
     data class Result(
         val question: String,
         val sources: List<Source>,
-        val notice: String
+        val notice: String,
+        val wikiCount: Int,
+        val paperCount: Int
     )
 
     private val client = OkHttpClient.Builder()
@@ -45,7 +49,8 @@ object ResearchRepository {
         }.distinct().take(5)
 
         if (titles.isEmpty()) {
-            return Result(clean, emptyList(), "No matching Wikipedia pages were found.")
+            val papers = searchCrossref(clean)
+            return Result(clean, papers, "Wikipedia returned no pages. Scholarly metadata is from Crossref; abstracts may be unavailable.", 0, papers.size)
         }
 
         val titleParam = URLEncoder.encode(titles.joinToString("|"), "UTF-8")
@@ -62,14 +67,44 @@ object ResearchRepository {
             val snippet = page.optString("extract").trim().take(900)
             val pageTitle = URLEncoder.encode(title.replace(' ', '_'), "UTF-8")
             sources.add(Source(title, snippet.ifBlank { "No introductory summary available." },
-                "https://en.wikipedia.org/wiki/$pageTitle"))
+                "https://en.wikipedia.org/wiki/$pageTitle", "Wikipedia", ""))
         }
 
+        val papers = searchCrossref(clean)
+        val combined = (sources + papers).take(10)
         return Result(
             clean,
-            sources,
-            "Sources are Wikipedia pages only. Review each page and its references; this is not a complete web survey or independent verification."
+            combined,
+            "Results combine Wikipedia pages and Crossref scholarly metadata. This is a source finder, not an AI-written conclusion. Open sources, read the full material and verify claims before relying on them.",
+            sources.size,
+            papers.size
         )
+    }
+
+    private fun searchCrossref(question: String): List<Source> {
+        return try {
+            val encoded = URLEncoder.encode(question, "UTF-8")
+            val json = getJson("https://api.crossref.org/works?query.bibliographic=$encoded&rows=5&select=title,author,published,DOI,URL,publisher,abstract")
+            val items = json.optJSONObject("message")?.optJSONArray("items") ?: return emptyList()
+            (0 until items.length()).mapNotNull { index ->
+                val item = items.optJSONObject(index) ?: return@mapNotNull null
+                val title = item.optJSONArray("title")?.optString(0)?.trim().orEmpty()
+                if (title.isBlank()) return@mapNotNull null
+                val abstract = item.optString("abstract").replace(Regex("<[^>]*>"), " ")
+                    .replace(Regex("\\s+"), " ").trim().take(1200)
+                val doi = item.optString("DOI").takeIf { it.isNotBlank() }
+                val url = doi?.let { "https://doi.org/$it" }
+                    ?: item.optString("URL").takeIf { it.startsWith("https://") }
+                    ?: return@mapNotNull null
+                val dateParts = item.optJSONObject("published")?.optJSONArray("date-parts")
+                    ?.optJSONArray(0)
+                val year = dateParts?.optInt(0, 0)?.takeIf { it > 0 }?.toString().orEmpty()
+                Source(title, abstract.ifBlank { "Abstract not supplied by Crossref; open the publication link." },
+                    url, "Crossref scholarly record", year)
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     private fun getJson(url: String): JSONObject {
