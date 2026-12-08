@@ -34,6 +34,17 @@ object LongTermMemory {
         return true
     }
 
+    @Synchronized fun update(context: Context, index: Int, fact: String): Boolean {
+        val clean = fact.trim().take(240)
+        if (clean.isBlank()) return false
+        val current = all(context).toMutableList()
+        if (index !in current.indices) return false
+        current[index] = clean
+        prefs(context).edit().putString(KEY, JSONArray(current).toString()).apply()
+        SafetyCenter.record(context, "LONG_TERM_MEMORY_ITEM_EDITED")
+        return true
+    }
+
     @Synchronized fun remove(context: Context, index: Int) {
         val current = all(context).toMutableList()
         if (index in current.indices) {
