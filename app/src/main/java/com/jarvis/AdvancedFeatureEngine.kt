@@ -61,11 +61,17 @@ object AdvancedFeatureEngine {
         val suspiciousPhrases = listOf(
             "otp", "password", "pin", "verify account", "account blocked",
             "urgent", "act now", "prize", "lottery", "bank details",
-            "send money", "payment failed", "kyc update"
+            "send money", "payment failed", "kyc update",
+            "otp bhejo", "otp batao", "pin batao", "upi pin", "paise bhejo",
+            "turant paise", "account band ho jayega", "sim band", "bijli connection",
+            "police case", "parcel roka", "inaam jeeta", "lottery lagi",
+            "कृपया ओटीपी", "ओटीपी बताएं", "पिन बताएं", "यूपीआई पिन",
+            "खाता बंद", "तुरंत पैसे", "इनाम जीता", "लॉटरी लगी",
+            "बिजली कनेक्शन", "पुलिस केस", "पार्सल रोका"
         )
         suspiciousPhrases.filter { value.contains(it) }.forEach {
             indicators.add("Sensitive or pressure phrase: $it")
-            score += if (it in listOf("otp", "password", "pin", "bank details")) 3 else 2
+            score += if (it in listOf("otp", "password", "pin", "bank details", "otp bhejo", "otp batao", "pin batao", "upi pin", "ओटीपी बताएं", "पिन बताएं", "यूपीआई पिन")) 3 else 2
         }
         val urls = Regex("https?://[^\\s]+|www\\.[^\\s]+", RegexOption.IGNORE_CASE)
             .findAll(text).map { it.value }.toList()
