@@ -128,6 +128,19 @@ object AdvancedFeatureEngine {
         )
     }
 
+    /** A guided checklist only; it does not claim that sources have been fetched or verified. */
+    fun researchPlan(question: String): List<String> {
+        val clean = question.trim().replace(Regex("\\s+"), " ").take(500)
+        if (clean.isBlank()) return emptyList()
+        return listOf(
+            "Define the scope and date range for: $clean",
+            "Look for primary sources, official documentation and original data.",
+            "Cross-check important claims against at least two independent reliable sources.",
+            "Check each source's author, publication date and supporting evidence.",
+            "Separate verified facts, estimates and unanswered questions; cite every factual claim."
+        )
+    }
+
     fun offlineCapabilities(): List<String> = listOf(
         "Torch aur volume commands (device support ke hisaab se)",
         "Alarm aur timer screens kholna",
