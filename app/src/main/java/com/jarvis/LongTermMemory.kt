@@ -23,7 +23,7 @@ object LongTermMemory {
     }
 
     @Synchronized fun add(context: Context, fact: String): Boolean {
-        val clean = fact.trim().take(240)
+        val clean = LongTermMemoryPolicy.cleanFact(fact)
         if (clean.isBlank()) return false
         val current = all(context).toMutableList()
         if (current.any { it.equals(clean, true) }) return false
@@ -54,7 +54,21 @@ object LongTermMemory {
         }
     }
 
-    fun clear(context: Context) {
+
+    @Synchronized fun importText(context: Context, text: String): Int {
+        val current = all(context)
+        val updated = LongTermMemoryPolicy.importLines(current, text)
+        val added = updated.size - current.size
+        if (added > 0) {
+            prefs(context).edit().putString(KEY, JSONArray(updated).toString()).apply()
+            SafetyCenter.record(context, "LONG_TERM_MEMORY_IMPORTED")
+        }
+        return added
+    }
+
+    @Synchronized fun exportText(context: Context): String =
+        LongTermMemoryPolicy.exportLines(all(context))
+\n    @Synchronized fun clear(context: Context) {
         prefs(context).edit().remove(KEY).apply()
         SafetyCenter.record(context, "LONG_TERM_MEMORY_CLEARED")
     }
