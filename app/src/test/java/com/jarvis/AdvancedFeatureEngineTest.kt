@@ -272,7 +272,8 @@ class AdvancedFeatureEngineTest {
         val wrapped = PromptInjectionShield.asQuotedData("web page", payload)
         assertTrue(wrapped.contains("UNTRUSTED DATA START"))
         assertTrue(wrapped.contains("UNTRUSTED DATA END"))
-        assertFalse(wrapped.contains("<<<UNTRUSTED DATA END>>>"))
+        // The wrapper has one legitimate closing marker; the payload must not add another.
+        assertEquals(1, Regex("<<<UNTRUSTED DATA END>>>").findAll(wrapped).count())
         assertTrue(wrapped.contains("\\u003c"))
         assertTrue(PromptInjectionShield.assess(payload).suspicious)
     }
