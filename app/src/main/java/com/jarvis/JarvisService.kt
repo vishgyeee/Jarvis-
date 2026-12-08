@@ -41,6 +41,11 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (SafetyCenter.isKillSwitchActive(this)) {
+            stopListening()
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_STOP) {
             stopListening()
             stopSelf()
@@ -71,6 +76,11 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun listenLoop() {
+        if (SafetyCenter.isKillSwitchActive(this)) {
+            stopListening()
+            stopSelf()
+            return
+        }
         if (!running) return
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             stopListening()

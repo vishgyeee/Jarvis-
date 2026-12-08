@@ -110,5 +110,18 @@ Status key: **Implemented in code** means a code path exists; it does not mean v
 - Do not place calls, make purchases, execute trades, unlock doors or control a vehicle without a clear confirmation and a supported integration.
 - Keep API keys out of source control. Encrypted local preferences help protect stored values but do not make keys impossible to extract from a running/decompiled app.
 
+### Phase A trust foundation — initial code added (2026-12-08)
+
+| Control | Status | Current boundary |
+|---|---|---|
+| Central safety policy | Foundation added | Classifies sensitive actions as requiring approval; this is not yet a complete interactive approval workflow. |
+| Activity log | Added in code | Encrypted local event labels, bounded to the latest 100 entries; message bodies and API keys are not logged. |
+| Emergency kill switch | Added in code | Stops foreground voice service and blocks command handling, microphone restart and cloud AI requests until re-enabled. Device verification pending. |
+| Local-first cloud consent | Added in code | Cloud AI sending is OFF by default; user must opt in before a provider request is sent. Offline local AI is not included. |
+| Prompt-injection shield | Initial prompt boundary added | System instructions treat user text and external content as untrusted; robust structured isolation and adversarial testing remain. |
+| Accessibility tap gate | Blocked pending approval workflow | Arbitrary screen taps are denied until exact-action approval UI is implemented. |
+
+This phase has not been build-verified or tested on the target phone yet. CI build success is required before any code status is promoted to verified.
+
 ## Current repository baseline (reviewed)
 The existing Android project has a basic activity, a command engine, an accessibility service, a foreground speech service, provider API calls, and a GitHub Actions debug-APK workflow. Several roadmap items are not implemented yet. Do not describe them as completed until code and device tests verify them.
