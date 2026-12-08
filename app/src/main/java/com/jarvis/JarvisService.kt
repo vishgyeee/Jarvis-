@@ -16,6 +16,8 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import java.util.Locale
 
 class JarvisService : Service(), TextToSpeech.OnInitListener {
@@ -116,7 +118,14 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
             }
         })
 
-        val useHindi = getSharedPreferences("jarvis", MODE_PRIVATE).getBoolean("hindi", true)
+        val securePrefs = EncryptedSharedPreferences.create(
+            this,
+            "jarvis_secure",
+            MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+        val useHindi = securePrefs.getBoolean("hindi", true)
         val speechLanguage = if (useHindi) "hi-IN" else "en-IN"
         val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(
