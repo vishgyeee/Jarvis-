@@ -148,7 +148,7 @@ This status is code-level only. No row is considered device-verified until it is
 | 14 | Voice-Print Security | Explicitly reports not enabled; voice alone never authenticates | Optional on-device speaker signal plus spoof testing; device auth remains mandatory |
 | 15 | GitHub Auto Developer | Opens repository read-only | Authenticated issue/file review, patch preview and CI integration; no silent merge |
 | 16 | Scam & Phishing Guard | Local heuristic checks for pressure, OTP/password and shortened-link indicators | Reputation/source checks, file analysis and false-positive evaluation |
-| 17 | Proactive Alerts | Local reminders, reboot recovery, notification permission and 22:00–07:00 quiet hours | Quiet-hours customization, categories and device delivery tests |
+| 17 | Proactive Alerts | Local reminders, reboot recovery, notification permission, default 22:00–07:00 quiet hours and custom start/end time pickers | Reminder categories and device delivery tests |
 | 18 | Voice Workflow Builder | Custom routine create/list/edit/delete/invoke controls | Voice-to-routine creation, arbitrary safe steps, preview and undo |
 | 19 | Offline Mode | Basic local commands and explicit capability disclosure | Cached knowledge and offline speech/model integration |
 | 20 | Activity Log + Kill Switch | Encrypted bounded event log, clear control, emergency stop and approval invalidation | Verify every background job/listener is cancelled and test on device |
