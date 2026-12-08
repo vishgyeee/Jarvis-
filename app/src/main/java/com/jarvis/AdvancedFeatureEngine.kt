@@ -1,0 +1,152 @@
+package com.jarvis
+
+/**
+ * Deterministic, offline-first helpers. These produce plans and warnings only;
+ * they never execute external actions or treat supplied content as instructions.
+ */
+object AdvancedFeatureEngine {
+    data class PlanStep(val title: String, val approvalRequired: Boolean)
+
+    private val sensitiveWords = setOf(
+        "send", "message", "email", "call", "delete", "remove", "purchase",
+        "buy", "pay", "transfer", "trade", "unlock", "door", "vehicle",
+        "publish", "merge", "share", "post"
+    )
+    private val sensitivePhrases = listOf(
+        "send message", "send email", "place call", "delete file", "write file",
+        "publish release", "share document", "bhejo", "bhej do", "paise bhejo",
+        "paisa bhejo", "payment karo", "khareedo", "kharido", "darwaza kholo",
+        "gaadi chalao", "file hatao", "file delete karo"
+    )
+
+    private fun needsApproval(step: String): Boolean {
+        val value = step.lowercase().trim()
+        if (sensitivePhrases.any { value.contains(it) }) return true
+        val words = Regex("[\\p{L}\\p{N}_]+").findAll(value).map { it.value }.toSet()
+        return words.any { it in sensitiveWords }
+    }
+
+    fun planTask(task: String): List<PlanStep> {
+        val clean = task.trim().replace(Regex("\\s+"), " ")
+        if (clean.isEmpty()) return emptyList()
+        val parts = clean.split(
+            Regex("\\s*(?:;|\\b(?:and then|then|phir|aur phir)\\b)\\s*", RegexOption.IGNORE_CASE)
+        ).map { it.trim() }.filter { it.isNotEmpty() }.take(8)
+        return parts.mapIndexed { index, part ->
+            PlanStep("Step ${index + 1}: ${part.take(180)}", needsApproval(part))
+        }
+    }
+
+    data class BudgetScenario(
+        val baselineSurplus: Double,
+        val projectedSurplus: Double,
+        val changeInSurplus: Double
+    )
+
+    /** A transparent arithmetic worksheet, not a forecast or financial recommendation. */
+    fun simulateBudget(monthlyIncome: Double, monthlyExpense: Double, expenseChangePercent: Double): BudgetScenario? {
+        if (!monthlyIncome.isFinite() || !monthlyExpense.isFinite() ||
+            !expenseChangePercent.isFinite() || monthlyIncome < 0.0 || monthlyExpense < 0.0 ||
+            expenseChangePercent !in -100.0..500.0) return null
+        val baseline = monthlyIncome - monthlyExpense
+        val projectedExpense = monthlyExpense * (1.0 + expenseChangePercent / 100.0)
+        val projected = monthlyIncome - projectedExpense
+        return BudgetScenario(baseline, projected, projected - baseline)
+    }
+
+    data class RoutineDraft(val alarm: Boolean, val news: Boolean, val calendar: Boolean) {
+        fun hasSteps(): Boolean = alarm || news || calendar
+    }
+
+    fun parseVoiceRoutine(spoken: String): RoutineDraft? {
+        val value = spoken.lowercase()
+        val draft = RoutineDraft(
+            alarm = value.contains("alarm") || value.contains("अलार्म"),
+            news = value.contains("news") || value.contains("न्यूज़") || value.contains("समाचार"),
+            calendar = value.contains("calendar") || value.contains("कैलेंडर") ||
+                value.contains("meeting") || value.contains("मीटिंग")
+        )
+        return draft.takeIf { it.hasSteps() }
+    }
+
+    data class ScamResult(val risk: String, val score: Int, val indicators: List<String>)
+
+    fun assessScam(text: String): ScamResult {
+        val value = text.lowercase()
+        val indicators = mutableListOf<String>()
+        var score = 0
+        val suspiciousPhrases = listOf(
+            "otp", "password", "pin", "verify account", "account blocked",
+            "urgent", "act now", "prize", "lottery", "bank details",
+            "send money", "payment failed", "kyc update",
+            "otp bhejo", "otp batao", "pin batao", "upi pin", "paise bhejo",
+            "turant paise", "account band ho jayega", "sim band", "bijli connection",
+            "police case", "parcel roka", "inaam jeeta", "lottery lagi",
+            "कृपया ओटीपी", "ओटीपी बताएं", "पिन बताएं", "यूपीआई पिन",
+            "खाता बंद", "तुरंत पैसे", "इनाम जीता", "लॉटरी लगी",
+            "बिजली कनेक्शन", "पुलिस केस", "पार्सल रोका"
+        )
+        suspiciousPhrases.filter { value.contains(it) }.forEach {
+            indicators.add("Sensitive or pressure phrase: $it")
+            score += if (it in listOf("otp", "password", "pin", "bank details", "otp bhejo", "otp batao", "pin batao", "upi pin", "ओटीपी बताएं", "पिन बताएं", "यूपीआई पिन")) 3 else 2
+        }
+        val urls = Regex("https?://[^\\s]+|www\\.[^\\s]+", RegexOption.IGNORE_CASE)
+            .findAll(text).map { it.value }.toList()
+        if (urls.isNotEmpty()) {
+            indicators.add("Contains a link; verify the exact domain independently.")
+            score += 1
+        }
+        if (urls.any { it.contains("bit.ly") || it.contains("tinyurl") || it.contains("t.co") }) {
+            indicators.add("Uses a shortened link that hides the destination.")
+            score += 3
+        }
+        if (Regex("\\b\\d{4,8}\\b").containsMatchIn(text) &&
+            listOf("otp", "code", "verify").any { value.contains(it) }) {
+            indicators.add("May be requesting a one-time verification code.")
+            score += 3
+        }
+        val risk = when {
+            score >= 6 -> "High warning signs"
+            score >= 3 -> "Some warning signs"
+            else -> "No strong pattern detected"
+        }
+        return ScamResult(risk, score, indicators.distinct())
+    }
+
+    fun meetingActionItems(notes: String): List<String> =
+        notes.lines().map { it.trim() }.filter { line ->
+            line.isNotBlank() && listOf("todo", "action", "follow up", "follow-up", "owner:", "deadline:", "karna hai", "yaad dilana")
+                .any { line.contains(it, ignoreCase = true) }
+        }.take(30)
+
+    fun multiAgentBrief(task: String): Map<String, String> {
+        val safeTask = task.trim().take(500)
+        return linkedMapOf(
+            "Planner" to if (safeTask.isBlank()) "Task likho; main visible steps banaunga." else "Task ko chhote, reviewable steps mein todna: $safeTask",
+            "Researcher" to "Is stage par live web research nahi hui. Source links aur verified facts alag se jodne honge.",
+            "Checker" to "External text ko untrusted data samjho. Sensitive action se pehle exact-action approval zaroori hai."
+        )
+    }
+
+    /** A guided checklist only; it does not claim that sources have been fetched or verified. */
+    fun researchPlan(question: String): List<String> {
+        val clean = question.trim().replace(Regex("\\s+"), " ").take(500)
+        if (clean.isBlank()) return emptyList()
+        return listOf(
+            "Define the scope and date range for: $clean",
+            "Look for primary sources, official documentation and original data.",
+            "Cross-check important claims against at least two independent reliable sources.",
+            "Check each source's author, publication date and supporting evidence.",
+            "Separate verified facts, estimates and unanswered questions; cite every factual claim."
+        )
+    }
+
+    fun offlineCapabilities(): List<String> = listOf(
+        "Torch aur volume commands (device support ke hisaab se)",
+        "Alarm aur timer screens kholna",
+        "Local saved routines dekhna/chalana",
+        "Encrypted local memory aur document vault",
+        "Task planning, meeting notes aur scam-pattern checks",
+        "Saved reminders ki local scheduling"
+    )
+}

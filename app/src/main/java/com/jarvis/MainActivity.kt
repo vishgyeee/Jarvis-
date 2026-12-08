@@ -318,6 +318,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         root.addView(activityLogButton)
 
+        val advancedToolsButton = Button(this).apply {
+            text = "Advanced Jarvis Features (20)"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, AdvancedToolsActivity::class.java))
+            }
+        }
+        root.addView(advancedToolsButton)
+
         root.addView(keyBox)
         root.addView(saveButton)
         root.addView(micButton)

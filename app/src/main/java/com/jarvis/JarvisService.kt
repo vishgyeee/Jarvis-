@@ -26,6 +26,7 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
         const val ACTION_STOP = "com.jarvis.action.STOP_LISTENING"
         private const val NOTIFICATION_ID = 41
         private const val CHANNEL_ID = "jarvis_voice_channel"
+        private const val MAX_CONSECUTIVE_RETRIES = 5
     }
 
     private var recognizer: SpeechRecognizer? = null
@@ -33,6 +34,7 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
     private lateinit var engine: CommandEngine
     private val handler = Handler(Looper.getMainLooper())
     private var running = false
+    private var consecutiveErrors = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -102,15 +104,25 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
             override fun onError(error: Int) {
                 if (!running) return
                 if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                    SafetyCenter.record(this@JarvisService, "VOICE_STOPPED_PERMISSION_ERROR")
                     stopListening()
                     stopSelf()
                 } else {
-                    scheduleNextListen(1_000L)
+                    consecutiveErrors++
+                    SafetyCenter.record(this@JarvisService, "VOICE_RECOGNITION_RETRY")
+                    if (consecutiveErrors >= MAX_CONSECUTIVE_RETRIES) {
+                        SafetyCenter.record(this@JarvisService, "VOICE_AUTO_RECOVERY_PAUSED")
+                        stopListening()
+                        stopSelf()
+                    } else {
+                        scheduleNextListen(1_000L * consecutiveErrors)
+                    }
                 }
             }
 
             override fun onResults(results: Bundle?) {
                 if (!running) return
+                consecutiveErrors = 0
                 val heard = results
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull()
