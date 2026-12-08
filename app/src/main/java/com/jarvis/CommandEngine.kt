@@ -366,18 +366,27 @@ class CommandEngine(
             .trim()
             .ifBlank { "Aapka Jarvis reminder" }
         val id = (System.currentTimeMillis() and 0x7fffffff).toInt()
+        val triggerAt = System.currentTimeMillis() + delay
         val intent = Intent(context, ReminderReceiver::class.java)
             .putExtra(ReminderReceiver.EXTRA_MESSAGE, message)
+            .putExtra(ReminderReceiver.EXTRA_ID, id)
         val pending = PendingIntent.getBroadcast(
             context, id, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        alarmManager.setAndAllowWhileIdle(
-            AlarmManager.ELAPSED_REALTIME_WAKEUP,
-            SystemClock.elapsedRealtime() + delay,
-            pending
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+        val prefs = EncryptedSharedPreferences.create(
+            context,
+            "jarvis_secure",
+            MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
+        val saved = try { JSONArray(prefs.getString("scheduled_reminders", "[]") ?: "[]") }
+            catch (_: Exception) { JSONArray() }
+        saved.put(org.json.JSONObject().put("id", id).put("at", triggerAt).put("message", message))
+        prefs.edit().putString("scheduled_reminders", saved.toString()).apply()
         val duration = if (unit.startsWith("hour") || unit == "ghanta") "$amount ghante" else if (unit.startsWith("sec")) "$amount second" else "$amount minute"
         say("Reminder set kar diya, Boss. $duration baad notification aayega: $message")
     }
