@@ -58,6 +58,15 @@ class AdvancedToolsActivity : Activity() {
         addButton(content, "Workflow Builder: open routine manager") {
             showText("Workflow builder", "Routine creation and edit controls are on the main Jarvis screen. Current routines support alarm list, news and calendar draft steps.")
         }
+        addButton(content, "Quiet Hours: toggle 22:00–07:00") { quietHoursMenu() }
+        addButton(content, "Clear activity log") {
+            AlertDialog.Builder(this).setMessage("Clear the local activity log?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Clear") { _, _ ->
+                    SafetyCenter.clearActivityLog(this)
+                    showText("Activity log", "Local activity log cleared.")
+                }.show()
+        }
         addButton(content, "Proactive Alerts: reminder status") {
             showText("Proactive alerts", "Local voice reminders and reboot recovery are enabled in code. Android battery rules and notification permission affect delivery.")
         }
@@ -176,6 +185,19 @@ class AdvancedToolsActivity : Activity() {
                 startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, query))
             }
         }
+    }
+
+    private fun quietHoursMenu() {
+        val enabled = QuietHours.isEnabled(this)
+        val message = if (enabled) "Quiet hours are ON (22:00–07:00). Reminders will wait until 07:00." else
+            "Quiet hours are OFF. Turn ON 22:00–07:00 quiet hours?"
+        AlertDialog.Builder(this).setTitle("Proactive alert quiet hours")
+            .setMessage(message)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton(if (enabled) "Turn off" else "Turn on") { _, _ ->
+                QuietHours.set(this, !enabled, 22 * 60, 7 * 60)
+                showText("Quiet hours", if (enabled) "Quiet hours turned off." else "Quiet hours enabled. Reminder notifications will be deferred during this window.")
+            }.show()
     }
 
     private fun diagnostics() {
