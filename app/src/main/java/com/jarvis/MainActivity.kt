@@ -200,6 +200,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "Apni Routine banao"
             setOnClickListener { showRoutineBuilder() }
         }
+        val manageRoutineButton = Button(this).apply {
+            text = "Routines dekho / edit / delete"
+            setOnClickListener { showRoutineManager() }
+        }
 
         val speechRateButton = Button(this).apply {
             text = "Awaaz ki speed: " + speechRateName()
@@ -221,6 +225,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(styleButton)
         root.addView(speechRateButton)
         root.addView(routineButton)
+        root.addView(manageRoutineButton)
         root.addView(memoryToggle)
         val clearMemoryButton = Button(this).apply {
             text = "Saved chat memory clear karo"
@@ -250,15 +255,75 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
 
-    private fun showRoutineBuilder() {
+    private fun showRoutineManager() {
+        val routines = readCustomRoutines()
+        if (routines.length() == 0) {
+            statusView.text = "Abhi koi saved routine nahi hai. Pehle Apni Routine banao."
+            return
+        }
+        val names = Array(routines.length()) { i ->
+            routines.optJSONObject(i)?.optString("name", "Unnamed") ?: "Unnamed"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Apni saved routines")
+            .setItems(names) { _, index ->
+                val selected = routines.optJSONObject(index) ?: return@setItems
+                AlertDialog.Builder(this)
+                    .setTitle(selected.optString("name"))
+                    .setItems(arrayOf("Edit", "Delete")) { _, action ->
+                        if (action == 0) {
+                            showRoutineBuilder(selected)
+                        } else {
+                            AlertDialog.Builder(this)
+                                .setTitle("Routine delete karein?")
+                                .setMessage("\"" + selected.optString("name") + "\" routine delete ho jayegi.")
+                                .setNegativeButton("Cancel", null)
+                                .setPositiveButton("Delete") { _, _ ->
+                                    val latest = readCustomRoutines()
+                                    for (i in latest.length() - 1 downTo 0) {
+                                        if (latest.optJSONObject(i)?.optString("name")
+                                                ?.equals(selected.optString("name"), true) == true) {
+                                            latest.remove(i)
+                                        }
+                                    }
+                                    securePrefs().edit()
+                                        .putString("custom_routines", latest.toString()).apply()
+                                    statusView.text = "Routine delete kar di: " + selected.optString("name")
+                                }
+                                .show()
+                        }
+                    }
+                    .show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun readCustomRoutines(): JSONArray = try {
+        JSONArray(securePrefs().getString("custom_routines", "[]") ?: "[]")
+    } catch (_: Exception) {
+        JSONArray()
+    }
+
+    private fun showRoutineBuilder(existing: JSONObject? = null) {
         val nameInput = EditText(this).apply {
             hint = "Routine ka naam (jaise Study Time)"
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
+            existing?.let { setText(it.optString("name")) }
         }
-        val alarm = CheckBox(this).apply { text = "Alarm list kholo"; setTextColor(Color.WHITE) }
-        val news = CheckBox(this).apply { text = "Google News kholo"; setTextColor(Color.WHITE) }
-        val calendar = CheckBox(this).apply { text = "Calendar planning draft kholo"; setTextColor(Color.WHITE) }
+        val alarm = CheckBox(this).apply {
+            text = "Alarm list kholo"; setTextColor(Color.WHITE)
+            isChecked = existing?.optBoolean("alarm") ?: false
+        }
+        val news = CheckBox(this).apply {
+            text = "Google News kholo"; setTextColor(Color.WHITE)
+            isChecked = existing?.optBoolean("news") ?: false
+        }
+        val calendar = CheckBox(this).apply {
+            text = "Calendar planning draft kholo"; setTextColor(Color.WHITE)
+            isChecked = existing?.optBoolean("calendar") ?: false
+        }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(40, 12, 40, 12)
@@ -268,7 +333,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             addView(calendar)
         }
         AlertDialog.Builder(this)
-            .setTitle("Nayi Routine banao")
+            .setTitle(if (existing == null) "Nayi Routine banao" else "Routine edit karo")
             .setMessage("Naam likho aur jo steps chahiye select karo.")
             .setView(content)
             .setNegativeButton("Cancel", null)
