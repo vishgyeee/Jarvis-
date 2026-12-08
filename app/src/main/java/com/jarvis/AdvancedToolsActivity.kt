@@ -50,6 +50,7 @@ class AdvancedToolsActivity : Activity() {
         addButton(content, "GitHub Developer: open project (read-only)") {
             startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/vishgyeee/Jarvis-")))
         }
+        addButton(content, "Local Privacy Center: data & cloud consent") { privacyCenter() }
         addButton(content, "Offline Mode: show available local tools") {
             showText("Offline tools", AdvancedFeatureEngine.offlineCapabilities().joinToString("\n• ", "• "))
         }
@@ -83,6 +84,53 @@ class AdvancedToolsActivity : Activity() {
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+    }
+
+    private fun privacyCenter() {
+        val cloudAllowed = SafetyCenter.isCloudAiAllowed(this)
+        val memoryCount = LongTermMemory.all(this).size
+        val documents = DocumentVault.list(this)
+        val summary = "Local data on this device:\\n" +
+            "• Long-term memory facts: $memoryCount\\n" +
+            "• Encrypted vault documents: ${documents.size}\\n" +
+            "• Activity log entries: ${SafetyCenter.activityLog(this).size}\\n" +
+            "• Cloud AI sharing: ${if (cloudAllowed) "ON (consented)" else "OFF (default)"}\\n\\n" +
+            "Memory, vault and profile data stay local unless you explicitly export or share them. " +
+            "Cloud AI consent only controls provider requests; it does not mean other phone apps are monitored."
+        AlertDialog.Builder(this).setTitle("Local Privacy Center")
+            .setMessage(summary)
+            .setNeutralButton("Export summary") { _, _ ->
+                val export = buildString {
+                    appendLine("Jarvis local data export — metadata and memory only")
+                    appendLine("Cloud AI consent: ${if (cloudAllowed) "ON" else "OFF"}")
+                    appendLine()
+                    appendLine("Long-term memory:")
+                    LongTermMemory.all(this@AdvancedToolsActivity).forEach { appendLine("- $it") }
+                    appendLine()
+                    appendLine("Encrypted vault index (document contents not included):")
+                    documents.forEach { appendLine("- ${it.name} (${it.size} bytes)") }
+                }
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Jarvis local data export", export))
+                SafetyCenter.record(this, "LOCAL_PRIVACY_EXPORT_COPIED")
+                Toast.makeText(this, "Memory and vault index copied. Handle clipboard carefully.", Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton("Close", null)
+            .setPositiveButton(if (cloudAllowed) "Turn cloud AI OFF" else "Allow cloud AI") { _, _ ->
+                val newValue = !cloudAllowed
+                if (newValue) {
+                    AlertDialog.Builder(this).setTitle("Allow cloud AI?")
+                        .setMessage("Your prompts may be sent to the configured AI provider for a response. Do not include passwords, OTPs or private documents. You can turn this off later.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("I agree") { _, _ ->
+                            SafetyCenter.setCloudAiAllowed(this, true)
+                            showText("Cloud AI consent", "Cloud AI is ON. You can switch it OFF in Privacy Center.")
+                        }.show()
+                } else {
+                    SafetyCenter.setCloudAiAllowed(this, false)
+                    showText("Cloud AI consent", "Cloud AI is OFF. Online AI requests are blocked by the consent setting.")
+                }
+            }.show()
     }
 
     private fun startVoiceRoutineDraft() {
