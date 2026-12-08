@@ -15,6 +15,10 @@ object QuietHours {
 
     fun isEnabled(context: Context): Boolean = prefs(context).getBoolean("quiet_hours_enabled", false)
 
+    fun startMinute(context: Context): Int = prefs(context).getInt("quiet_hours_start", 22 * 60)
+
+    fun endMinute(context: Context): Int = prefs(context).getInt("quiet_hours_end", 7 * 60)
+
     fun set(context: Context, enabled: Boolean, startMinute: Int, endMinute: Int) {
         require(startMinute in 0..1439 && endMinute in 0..1439 && startMinute != endMinute)
         prefs(context).edit()
