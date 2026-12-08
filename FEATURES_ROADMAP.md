@@ -72,7 +72,7 @@ Status key: **Implemented in code** means a code path exists; it does not mean v
 | Camera / gallery shortcuts | Added in code | Opens installed apps; object/text recognition is still planned. |
 | AI provider chat | Partial | Provider API calls exist; model IDs, provider errors, quotas, privacy and backend key protection need review. |
 | Persistent conversation memory | Partial | Optional encrypted local chat history; preference learning and memory controls need more work. |
-| Routines / multi-step actions | Custom routine starter added in code | Users can save named routines with alarm list, Google News and calendar-draft steps, then invoke them by voice. Morning Setup is also available. Arbitrary app/action steps, edit/delete management and reliable step orchestration remain planned; device testing required. |
+| Routines / multi-step actions | Basic custom routine management added in code | Users can create, list, edit, delete and invoke named routines with alarm-list, Google News and calendar-draft steps. Morning Setup is also available. Arbitrary app/action steps, reliable step orchestration and device testing remain planned. |
 | Smart-home / car / PC integration | Planned | Requires compatible authenticated services and companion software. |
 | Reminders, meetings and booking integrations | Partial / planned | Android alarm/calendar entry points exist; reminders and external service integrations remain. |
 | Offline AI / low-battery mode | Planned | Basic offline commands and a real low-power wake-word engine are not yet implemented. |
