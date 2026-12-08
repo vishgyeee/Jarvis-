@@ -36,6 +36,19 @@ class AdvancedFeatureEngineTest {
         assertEquals(8, AdvancedFeatureEngine.planTask(task).size)
     }
 
+    @Test fun voiceRoutineParserRecognizesEnglishAndHindiSteps() {
+        val draft = AdvancedFeatureEngine.parseVoiceRoutine("alarm kholo aur news dikhao")
+        assertTrue(draft != null)
+        assertTrue(draft!!.alarm)
+        assertTrue(draft.news)
+        assertFalse(draft.calendar)
+    }
+
+    @Test fun voiceRoutineParserRejectsUnsupportedOrEmptyRequests() {
+        assertEquals(null, AdvancedFeatureEngine.parseVoiceRoutine("music play karo"))
+        assertEquals(null, AdvancedFeatureEngine.parseVoiceRoutine("   "))
+    }
+
     @Test fun phishingIndicatorsAreReportedWithoutOpeningLink() {
         val result = AdvancedFeatureEngine.assessScam(
             "Urgent KYC update! Share OTP now: https://bit.ly/example"
