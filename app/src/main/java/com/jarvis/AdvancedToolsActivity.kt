@@ -292,7 +292,7 @@ class AdvancedToolsActivity : Activity() {
                             .setNegativeButton("Cancel", null)
                             .setPositiveButton("Import") { _, _ ->
                                 val added = LongTermMemory.importText(this, input.text.toString())
-                                showText("Memory import", "$added new memory item(s) imported.")
+                                Toast.makeText(this, "$added new memory item(s) imported.", Toast.LENGTH_LONG).show()
                                 memoryMenu()
                             }.show()
                     }
