@@ -290,16 +290,48 @@ class AdvancedToolsActivity : Activity() {
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
-        val profile = EditText(this).apply { hint = "Your own goals/preferences (optional)"; setText(prefs.getString("profile", "")) }
-        val question = EditText(this).apply { hint = "What-if question" }
-        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(profile); addView(question) }
-        AlertDialog.Builder(this).setTitle("Digital Twin — simulation only")
-            .setMessage("Profile stays on this device. This is a scenario worksheet, not a prediction or a real representation of you.")
+        val profile = EditText(this).apply {
+            hint = "Your own goals/preferences (optional)"
+            setText(prefs.getString("profile", ""))
+        }
+        val income = EditText(this).apply {
+            hint = "Monthly income (₹)"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+        }
+        val expense = EditText(this).apply {
+            hint = "Monthly expenses (₹)"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+        }
+        val change = EditText(this).apply {
+            hint = "Expense change (%) e.g. 10 or -5"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_SIGNED or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+        }
+        val question = EditText(this).apply { hint = "What-if question (optional)" }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(profile); addView(income); addView(expense); addView(change); addView(question)
+        }
+        AlertDialog.Builder(this).setTitle("Digital Twin — budget scenario")
+            .setMessage("Profile stays on this device. The calculation is simple arithmetic, not a prediction or financial advice.")
             .setView(layout).setNegativeButton("Cancel", null)
-            .setPositiveButton("Save & simulate") { _, _ ->
+            .setPositiveButton("Save & calculate") { _, _ ->
                 prefs.edit().putString("profile", profile.text.toString().take(1000)).apply()
-                val answer = "Saved profile: ${profile.text.toString().take(300)}\n\nScenario: ${question.text}\n\nCompare possible outcomes, assumptions and trade-offs. No real-world action was taken."
-                showText("What-if result", answer)
+                val result = AdvancedFeatureEngine.simulateBudget(
+                    income.text.toString().toDoubleOrNull() ?: Double.NaN,
+                    expense.text.toString().toDoubleOrNull() ?: Double.NaN,
+                    change.text.toString().toDoubleOrNull() ?: Double.NaN
+                )
+                if (result == null) {
+                    showText("Scenario not calculated", "Valid numbers are required. Expense change must be between -100% and 500%.")
+                } else {
+                    val answer = "Baseline monthly surplus: ₹${"%.2f".format(result.baselineSurplus)}\n" +
+                        "Surplus after expense change: ₹${"%.2f".format(result.projectedSurplus)}\n" +
+                        "Difference: ₹${"%.2f".format(result.changeInSurplus)}\n\n" +
+                        "Assumption: income stays unchanged and expenses change by the percentage entered. " +
+                        "This is a what-if calculation, not a forecast.\n\n${question.text}"
+                    showText("What-if result", answer)
+                }
+                SafetyCenter.record(this, "DIGITAL_TWIN_BUDGET_SCENARIO")
             }.show()
     }
 
