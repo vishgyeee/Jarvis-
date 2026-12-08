@@ -11,9 +11,9 @@ class AdvancedFeatureEngineTest {
     }
 
     @Test fun taskIsSplitIntoBoundedPreviewSteps() {
-        val steps = AdvancedFeatureEngine.planTask("open calendar then draft email then review")
+        val steps = AdvancedFeatureEngine.planTask("open calendar then write notes then review")
         assertEquals(3, steps.size)
-        assertEquals(listOf(false, true, false), steps.map { it.approvalRequired })
+        assertEquals(listOf(false, false, false), steps.map { it.approvalRequired })
     }
 
     @Test fun onlyTheSensitiveStepRequiresApproval() {
