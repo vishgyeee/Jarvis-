@@ -112,7 +112,20 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
                         .replace("जार्विस", "jarvis")
                         .substringAfter("jarvis")
                         .trim()
-                    if (command.isNotBlank()) engine.handle(command)
+                    if (command.isNotBlank()) {
+                        if (isStopCommand(command)) {
+                            tts?.stop()
+                            tts?.speak(
+                                "Theek hai, bolna rok diya.",
+                                TextToSpeech.QUEUE_FLUSH,
+                                null,
+                                "jarvis_stop"
+                            )
+                            scheduleNextListen(1_200L)
+                            return
+                        }
+                        engine.handle(command)
+                    }
                 }
                 scheduleNextListen(500L)
             }
@@ -149,6 +162,18 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
         } catch (_: IllegalStateException) {
             scheduleNextListen(1_000L)
         }
+    }
+
+    private fun isStopCommand(command: String): Boolean {
+        val normalized = command
+            .lowercase(Locale.ROOT)
+            .replace(Regex("[.,!?।]"), " ")
+            .trim()
+        return normalized == "ruko" ||
+            normalized == "रुको" ||
+            normalized == "stop" ||
+            normalized == "jarvis ruko" ||
+            normalized == "jarvis stop"
     }
 
     private fun scheduleNextListen(delayMs: Long) {
