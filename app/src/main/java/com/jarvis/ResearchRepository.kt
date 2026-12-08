@@ -8,8 +8,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Bounded public-source research helper.
- * It fetches Wikipedia search snippets only; it does not claim broad web coverage
- * or independent-source verification.
+ * It fetches bounded Wikipedia summaries and Crossref scholarly records.
+ * It does not claim broad web coverage or independent-source verification.
  */
 object ResearchRepository {
     data class Source(
