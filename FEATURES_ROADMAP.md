@@ -62,7 +62,7 @@ Status key: **Implemented in code** means a code path exists; it does not mean v
 | Background wake phrase | Partial | Foreground microphone service; not a dedicated always-on low-power wake-word engine. |
 | Stop voice command | Implemented in code | "Ruko", "रुको" and "stop" are handled in the background service; interruption timing still needs device testing. |
 | Hindi/English selection | Partial | Selectable speech language; robust Hinglish and automatic language switching remain. |
-| Text-to-speech | Partial | Android TTS with Hindi locale and selectable Normal / Slow / Fast speech rate in the main screen; voice selection, emotion and service-wide rate sync remain. |
+| Text-to-speech | Partial | Android TTS with Hindi locale and selectable Normal / Slow / Fast speech rate; background service reads the same saved rate. Voice selection and emotion remain. Device playback still needs testing. |
 | Basic phone commands | Implemented in code | Torch, volume, timer, alarm list, time/date, dialer, app launch, YouTube/search/Maps and selected system settings. |
 | Accessibility commands | Partial | Back/home/recents, scroll, read screen and tap visible text; requires user-enabled Accessibility and device testing. |
 | Message / WhatsApp draft | Added in code | Opens a draft/composer only; user reviews and sends manually. |
