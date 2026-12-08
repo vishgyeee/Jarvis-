@@ -21,6 +21,7 @@ import java.net.NetworkInterface
 class AdvancedToolsActivity : Activity() {
     private lateinit var status: TextView
     private val pickDocument = 71
+    private val requestVoiceRoutine = 72
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,9 +56,7 @@ class AdvancedToolsActivity : Activity() {
         addButton(content, "Voice-print security status") {
             showText("Voice security", "Voice-print matching is not enabled. Voice alone must never approve sensitive actions. Use Android device authentication for sensitive approvals.")
         }
-        addButton(content, "Workflow Builder: open routine manager") {
-            showText("Workflow builder", "Routine creation and edit controls are on the main Jarvis screen. Current routines support alarm list, news and calendar draft steps.")
-        }
+        addButton(content, "Voice Workflow Builder: speak a routine") { startVoiceRoutineDraft() }
         addButton(content, "Quiet Hours: toggle 22:00–07:00") { quietHoursMenu() }
         addButton(content, "Clear activity log") {
             AlertDialog.Builder(this).setMessage("Clear the local activity log?")
@@ -84,6 +83,81 @@ class AdvancedToolsActivity : Activity() {
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+    }
+
+    private fun startVoiceRoutineDraft() {
+        val speech = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+            putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,
+                "Routine bolo: alarm, news ya calendar")
+        }
+        try {
+            startActivityForResult(speech, requestVoiceRoutine)
+        } catch (_: Exception) {
+            showText("Voice workflow", "Is phone par speech recognition available nahi hai. Main screen se routine manually banao.")
+        }
+    }
+
+    private fun reviewVoiceRoutine(spoken: String) {
+        val value = spoken.lowercase(java.util.Locale.ROOT)
+        val alarm = listOf("alarm", "अलार्म").any { value.contains(it) }
+        val news = listOf("news", "न्यूज़", "समाचार").any { value.contains(it) }
+        val calendar = listOf("calendar", "कैलेंडर", "meeting", "मीटिंग").any { value.contains(it) }
+        if (!(alarm || news || calendar)) {
+            showText("Routine preview", "Supported steps nahi mile. Alarm, news ya calendar ka naam lekar dobara bolo.")
+            return
+        }
+        val steps = listOfNotNull(
+            if (alarm) "Alarm list kholna" else null,
+            if (news) "Google News kholna" else null,
+            if (calendar) "Calendar planning draft kholna" else null
+        )
+        val nameInput = EditText(this).apply { hint = "Routine ka naam"; setText("Voice Routine") }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(this@AdvancedToolsActivity).apply {
+                text = "Suni gayi command: $spoken\n\nPreview:\n• " + steps.joinToString("\n• ")
+            })
+            addView(nameInput)
+        }
+        AlertDialog.Builder(this).setTitle("Review voice routine")
+            .setView(layout)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save routine") { _, _ ->
+                val name = nameInput.text.toString().trim().take(60)
+                if (name.isBlank()) {
+                    showText("Not saved", "Routine ka naam likho.")
+                    return@setPositiveButton
+                }
+                saveVoiceRoutine(name, alarm, news, calendar)
+            }.show()
+    }
+
+    private fun saveVoiceRoutine(name: String, alarm: Boolean, news: Boolean, calendar: Boolean) {
+        val prefs = EncryptedSharedPreferences.create(
+            this, "jarvis_secure",
+            MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+        val routines = try { org.json.JSONArray(prefs.getString("custom_routines", "[]") ?: "[]") }
+            catch (_: Exception) { org.json.JSONArray() }
+        val item = org.json.JSONObject().put("name", name)
+            .put("alarm", alarm).put("news", news).put("calendar", calendar)
+        var replaced = false
+        for (i in 0 until routines.length()) {
+            if (routines.optJSONObject(i)?.optString("name")?.equals(name, true) == true) {
+                routines.put(i, item)
+                replaced = true
+                break
+            }
+        }
+        if (!replaced) routines.put(item)
+        prefs.edit().putString("custom_routines", routines.toString()).apply()
+        SafetyCenter.record(this, "VOICE_WORKFLOW_SAVED")
+        showText("Routine saved", "$name save ho gayi. Voice command se ise baad mein chala sakte ho. Calendar sirf draft kholega; save aap khud karoge.")
     }
 
     private fun killSwitchMenu() {
@@ -312,6 +386,10 @@ class AdvancedToolsActivity : Activity() {
             } catch (e: Exception) {
                 showText("Import failed", e.message ?: "File import failed.")
             }
+        } else if (requestCode == requestVoiceRoutine && resultCode == RESULT_OK) {
+            val spoken = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull().orEmpty()
+            if (spoken.isNotBlank()) reviewVoiceRoutine(spoken)
         }
     }
 
