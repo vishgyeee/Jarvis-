@@ -223,6 +223,15 @@ class AdvancedFeatureEngineTest {
         assertTrue(brief["Planner"]!!.contains("Compare options"))
     }
 
+    @Test fun deepResearchPlanIsBoundedAndRequiresAQuestion() {
+        assertTrue(AdvancedFeatureEngine.researchPlan("   ").isEmpty())
+        val plan = AdvancedFeatureEngine.researchPlan("  Compare solar energy options  ")
+        assertEquals(5, plan.size)
+        assertTrue(plan.all { it.isNotBlank() })
+        assertTrue(plan.any { it.contains("primary sources") })
+        assertTrue(AdvancedFeatureEngine.researchPlan("x".repeat(700)).all { it.length < 700 })
+    }
+
     @Test fun offlineCapabilitiesDiscloseLocalFeatureScope() {
         val capabilities = AdvancedFeatureEngine.offlineCapabilities()
         assertTrue(capabilities.any { it.contains("Encrypted local memory") })
