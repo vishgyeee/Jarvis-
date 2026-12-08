@@ -21,6 +21,8 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
@@ -57,7 +59,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
-        val prefs = getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+        val prefs = securePrefs()
         provider = prefs.getInt("provider", 0)
         saveMemory = prefs.getBoolean("save_memory", false)
         hindi = prefs.getBoolean("hindi", true)
@@ -219,11 +221,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun saveHistory() {
         if (!saveMemory) return
-        getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+        securePrefs()
             .edit()
             .putString("chat_history", history.toString())
             .apply()
     }
+
+    private fun securePrefs() = EncryptedSharedPreferences.create(
+        this,
+        "jarvis_secure",
+        MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+    )
 
     private fun providerName(): String = when (provider) {
         0 -> "Claude"
@@ -232,7 +242,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun currentKey(): String {
-        val prefs = getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+        val prefs = securePrefs()
         return prefs.getString("key_$provider", "") ?: ""
     }
 
