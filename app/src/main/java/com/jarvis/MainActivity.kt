@@ -322,7 +322,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "torch", "volume", "timer", "alarm", "kitne baje", "time", "tarikh",
             "call", "youtube", "maps", "raasta", "wifi", "bluetooth", "kholo",
             "chalu karo", "search", "google", "kaun ho", "namaste", "व्हाट्सएप",
-            "टॉर्च", "टाइमर", "कॉल", "यूट्यूब", "खोलो"
+            "टॉर्च", "टाइमर", "कॉल", "यूट्यूब", "खोलो",
+            "message", "मैसेज", "संदेश", "sms", "व्हाट्सएप", "ईमेल", "email",
+            "calendar", "कैलेंडर", "meeting", "मीटिंग", "weather", "मौसम",
+            "news", "न्यूज़", "समाचार", "camera", "कैमरा", "gallery", "गैलरी"
         )
         if (knownWords.any { t.contains(it) }) {
             engine.handle(raw)
