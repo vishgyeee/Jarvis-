@@ -248,6 +248,7 @@ class AdvancedToolsActivity : Activity() {
         val labels = facts.mapIndexed { i, fact -> "${i + 1}. $fact" }.toMutableList()
         labels.add("Add a memory")
         labels.add("Export memories to clipboard")
+        labels.add("Import memories from text")
         labels.add("Clear all memories")
         AlertDialog.Builder(this).setTitle("Encrypted local memory")
             .setItems(labels.toTypedArray()) { _, index ->
@@ -262,27 +263,45 @@ class AdvancedToolsActivity : Activity() {
                                 .setNegativeButton("Cancel", null)
                                 .setPositiveButton("Save") { _, _ ->
                                     val saved = LongTermMemory.update(this, index, input.text.toString())
-                                    Toast.makeText(this, if (saved) "Memory updated" else "Memory not changed", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(this, if (saved) "Memory updated" else "Invalid or duplicate memory", Toast.LENGTH_SHORT).show()
+                                    memoryMenu()
                                 }.show()
                         }
                         .setPositiveButton("Delete") { _, _ -> LongTermMemory.remove(this, index); memoryMenu() }.show()
                     index == facts.size -> prompt("Add memory", "Only add a fact you want saved") {
                         val added = LongTermMemory.add(this, it)
                         Toast.makeText(this, if (added) "Memory saved" else "Empty/already saved", Toast.LENGTH_SHORT).show()
+                        memoryMenu()
                     }
                     index == facts.size + 1 -> {
+                        val export = LongTermMemory.exportText(this)
                         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Jarvis memories", facts.joinToString(System.lineSeparator())))
-                        Toast.makeText(this, "Memories copied to clipboard", Toast.LENGTH_LONG).show()
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Jarvis memories", export))
+                        Toast.makeText(this, "Memories copied. Clipboard may be visible to other apps.", Toast.LENGTH_LONG).show()
                         SafetyCenter.record(this, "LONG_TERM_MEMORY_EXPORTED")
+                    }
+                    index == facts.size + 2 -> {
+                        val input = EditText(this).apply {
+                            hint = "Paste one memory per line"
+                            minLines = 4
+                            gravity = android.view.Gravity.TOP
+                        }
+                        AlertDialog.Builder(this).setTitle("Import memories")
+                            .setMessage("Only import text you trust. Duplicate entries are skipped; at most 100 memories are kept.")
+                            .setView(input)
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Import") { _, _ ->
+                                val added = LongTermMemory.importText(this, input.text.toString())
+                                Toast.makeText(this, "$added new memory item(s) imported.", Toast.LENGTH_LONG).show()
+                                memoryMenu()
+                            }.show()
                     }
                     else -> AlertDialog.Builder(this).setMessage("Delete all saved long-term memories?")
                         .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Delete") { _, _ -> LongTermMemory.clear(this); Toast.makeText(this, "Memory cleared", Toast.LENGTH_SHORT).show() }.show()
+                        .setPositiveButton("Delete") { _, _ -> LongTermMemory.clear(this); Toast.makeText(this, "Memory cleared", Toast.LENGTH_SHORT).show(); memoryMenu() }.show()
                 }
             }.setNegativeButton("Close", null).show()
     }
-
     private fun digitalTwin() {
         val prefs = EncryptedSharedPreferences.create(
             this, "jarvis_secure",
@@ -336,10 +355,64 @@ class AdvancedToolsActivity : Activity() {
     }
 
     private fun taskPlanner() {
-        prompt("Agent task planner", "Describe the task; plan only, no actions") { task ->
+        prompt("Agent task planner", "Try: open calendar then open settings") { task ->
             val steps = AdvancedFeatureEngine.planTask(task)
-            showText("Plan preview — not executed", if (steps.isEmpty()) "Task likho." else
-                steps.joinToString("\n") { it.title + if (it.approvalRequired) " [APPROVAL REQUIRED]" else " [PREVIEW ONLY]" })
+            if (steps.isEmpty()) {
+                showText("Agent planner", "Task likho.")
+                return@prompt
+            }
+            val allRunnable = steps.all { !it.approvalRequired && it.actionKey != null }
+            val details = steps.joinToString("\n") { step ->
+                step.title + when {
+                    step.approvalRequired -> " [APPROVAL REQUIRED — NOT RUN]"
+                    step.actionKey != null -> " [SUPPORTED SAFE ACTION]"
+                    else -> " [UNSUPPORTED — NOT RUN]"
+                }
+            } + "\n\nOnly reversible app-opening actions from Jarvis's allowlist can run. External, destructive, financial, communication and access-control steps are never auto-run."
+            val dialog = AlertDialog.Builder(this)
+                .setTitle("Autonomous Agent — plan preview")
+                .setMessage(details)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton(if (allRunnable) "Run approved-safe steps" else "Close", null)
+                .create()
+            dialog.setOnShowListener {
+                val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                if (!allRunnable) {
+                    button.setOnClickListener { dialog.dismiss() }
+                } else {
+                    button.setOnClickListener {
+                        dialog.dismiss()
+                        if (SafetyCenter.isKillSwitchActive(this)) {
+                            showText("Agent stopped", "Emergency Kill Switch active hai.")
+                            return@setOnClickListener
+                        }
+                        var completed = 0
+                        try {
+                            steps.forEach { step ->
+                                if (SafetyCenter.isKillSwitchActive(this)) {
+                                    SafetyCenter.record(this, "AGENT_SAFE_TASK_CANCELLED_BY_KILL_SWITCH")
+                                    throw InterruptedException("Kill switch activated")
+                                }
+                                val intent = when (step.actionKey) {
+                                    "OPEN_CALENDAR" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
+                                    "OPEN_SETTINGS" -> Intent(android.provider.Settings.ACTION_SETTINGS)
+                                    "OPEN_CLOCK" -> Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
+                                    else -> throw IllegalStateException("Unsupported action")
+                                }
+                                startActivity(intent)
+                                completed++
+                                SafetyCenter.record(this, "AGENT_SAFE_ACTION_${step.actionKey}")
+                            }
+                            SafetyCenter.record(this, "AGENT_SAFE_TASK_COMPLETED")
+                            showText("Agent task complete", "$completed reversible app-opening action(s) launched.")
+                        } catch (_: Exception) {
+                            SafetyCenter.record(this, "AGENT_SAFE_TASK_PARTIAL_FAILURE")
+                            showText("Agent task stopped", "$completed action(s) launched. The next app was unavailable or could not be opened.")
+                        }
+                    }
+                }
+            }
+            dialog.show()
             SafetyCenter.record(this, "AGENT_PLAN_PREVIEW")
         }
     }

@@ -5,7 +5,7 @@ package com.jarvis
  * they never execute external actions or treat supplied content as instructions.
  */
 object AdvancedFeatureEngine {
-    data class PlanStep(val title: String, val approvalRequired: Boolean)
+    data class PlanStep(val title: String, val approvalRequired: Boolean, val actionKey: String? = null)
 
     private val sensitiveWords = setOf(
         "send", "message", "email", "call", "delete", "remove", "purchase",
@@ -21,9 +21,21 @@ object AdvancedFeatureEngine {
 
     private fun needsApproval(step: String): Boolean {
         val value = step.lowercase().trim()
+        if (SafetyCenter.requiresApproval(step)) return true
         if (sensitivePhrases.any { value.contains(it) }) return true
         val words = Regex("[\\p{L}\\p{N}_]+").findAll(value).map { it.value }.toSet()
         return words.any { it in sensitiveWords }
+    }
+
+    /** Only a tiny allowlist of reversible app-navigation actions may run autonomously. */
+    fun supportedReversibleAction(step: String): String? {
+        val value = step.lowercase().trim().replace(Regex("\\s+"), " ")
+        return when {
+            value in setOf("open calendar", "calendar kholo", "calendar khol do", "कैलेंडर खोलो") -> "OPEN_CALENDAR"
+            value in setOf("open settings", "settings kholo", "settings khol do", "सेटिंग्स खोलो") -> "OPEN_SETTINGS"
+            value in setOf("open clock", "open alarm", "clock kholo", "alarm kholo", "घड़ी खोलो", "अलार्म खोलो") -> "OPEN_CLOCK"
+            else -> null
+        }
     }
 
     fun planTask(task: String): List<PlanStep> {
@@ -33,7 +45,7 @@ object AdvancedFeatureEngine {
             Regex("\\s*(?:;|\\b(?:and then|then|phir|aur phir)\\b)\\s*", RegexOption.IGNORE_CASE)
         ).map { it.trim() }.filter { it.isNotEmpty() }.take(8)
         return parts.mapIndexed { index, part ->
-            PlanStep("Step ${index + 1}: ${part.take(180)}", needsApproval(part))
+            PlanStep("Step ${index + 1}: ${part.take(180)}", needsApproval(part), supportedReversibleAction(part))
         }
     }
 

@@ -23,24 +23,18 @@ object LongTermMemory {
     }
 
     @Synchronized fun add(context: Context, fact: String): Boolean {
-        val clean = fact.trim().take(240)
-        if (clean.isBlank()) return false
-        val current = all(context).toMutableList()
-        if (current.any { it.equals(clean, true) }) return false
-        current.add(clean)
-        while (current.size > 100) current.removeAt(0)
-        prefs(context).edit().putString(KEY, JSONArray(current).toString()).apply()
+        val current = all(context)
+        if (!LongTermMemoryPolicy.canAdd(current, fact)) return false
+        val updated = (current + LongTermMemoryPolicy.cleanFact(fact))
+            .takeLast(LongTermMemoryPolicy.MAX_ITEMS)
+        prefs(context).edit().putString(KEY, JSONArray(updated).toString()).apply()
         SafetyCenter.record(context, "LONG_TERM_MEMORY_ITEM_ADDED")
         return true
     }
 
     @Synchronized fun update(context: Context, index: Int, fact: String): Boolean {
-        val clean = fact.trim().take(240)
-        if (clean.isBlank()) return false
-        val current = all(context).toMutableList()
-        if (index !in current.indices) return false
-        current[index] = clean
-        prefs(context).edit().putString(KEY, JSONArray(current).toString()).apply()
+        val updated = LongTermMemoryPolicy.update(all(context), index, fact) ?: return false
+        prefs(context).edit().putString(KEY, JSONArray(updated).toString()).apply()
         SafetyCenter.record(context, "LONG_TERM_MEMORY_ITEM_EDITED")
         return true
     }
@@ -54,7 +48,25 @@ object LongTermMemory {
         }
     }
 
-    fun clear(context: Context) {
+    @Synchronized fun importText(context: Context, text: String): Int {
+        val current = all(context)
+        val incoming = text.lineSequence().map(LongTermMemoryPolicy::cleanFact)
+            .filter(String::isNotBlank).distinctBy { it.lowercase() }
+        val added = incoming.count { fact ->
+            current.none { it.equals(fact, ignoreCase = true) }
+        }
+        val updated = LongTermMemoryPolicy.importLines(current, text)
+        if (updated != current) {
+            prefs(context).edit().putString(KEY, JSONArray(updated).toString()).apply()
+            SafetyCenter.record(context, "LONG_TERM_MEMORY_IMPORTED")
+        }
+        return minOf(added, LongTermMemoryPolicy.MAX_ITEMS)
+    }
+
+    @Synchronized fun exportText(context: Context): String =
+        LongTermMemoryPolicy.exportLines(all(context))
+
+    @Synchronized fun clear(context: Context) {
         prefs(context).edit().remove(KEY).apply()
         SafetyCenter.record(context, "LONG_TERM_MEMORY_CLEARED")
     }

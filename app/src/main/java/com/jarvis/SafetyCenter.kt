@@ -50,7 +50,16 @@ object SafetyCenter {
     internal fun requiresApproval(action: String): Boolean {
         // Normalize punctuation and whitespace so variants such as
         // "send-message:contact", "SEND MESSAGE" and "send_message" share one policy.
-        val normalized = action.trim().lowercase()
+        val lowered = action.trim().lowercase()
+        // Hindi/Hinglish consequential commands need the same approval gate.
+        val sensitiveHindiPhrases = listOf(
+            "भेजो", "भेज दो", "भेज दें", "मैसेज भेज", "संदेश भेज",
+            "कॉल करो", "फोन लगाओ", "मिटाओ", "हटा दो", "डिलीट करो",
+            "खरीदो", "खरीद लो", "भुगतान करो", "पैसे ट्रांसफर",
+            "दरवाजा खोल", "दरवाज़ा खोल", "गाड़ी चलाओ", "अनुमति दो"
+        )
+        if (sensitiveHindiPhrases.any { lowered.contains(it) }) return true
+        val normalized = lowered
             .replace(Regex("[^a-z0-9]+"), "_")
             .trim('_')
         if (normalized.isBlank()) return true

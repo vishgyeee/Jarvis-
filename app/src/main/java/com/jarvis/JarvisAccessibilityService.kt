@@ -23,9 +23,10 @@ class JarvisAccessibilityService : AccessibilityService() {
             if (status == TextToSpeech.SUCCESS) tts?.setLanguage(Locale("hi", "IN"))
         }
         val info = AccessibilityServiceInfo()
-        info.eventTypes = AccessibilityEvent.TYPES_ALL_MASK
+        info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
         info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
-        info.flags = AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        info.flags = 0
         serviceInfo = info
     }
 
