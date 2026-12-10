@@ -52,31 +52,20 @@ This file records the requested product scope. It is a roadmap, not a claim that
 - Network/battery-aware operation and graceful recovery from errors.
 - Automated debug build and CI checks; test on a real Android device before release.
 
-## 9. Unified Jarvis feature set — 20 requested capabilities included in the main roadmap
+## Integrated capabilities across the original Jarvis feature areas
 
-The full requirements, safety boundaries, phased plan and acceptance checks for these 20 requested features are tracked in [ADVANCED_FEATURES_SPEC.md](ADVANCED_FEATURES_SPEC.md). Initial foundation code for several areas is present on the integration branch, but the 20-feature suite is **not complete or device-verified**. The numbered list is the full target scope:
-1. Autonomous Agent Mode
-2. Long-Term Memory
-3. Safety Approval Gate
-4. Digital Twin Mode
-5. Self-Healing Jarvis
-6. Screen Understanding + Computer Control
-7. Local-First Privacy
-8. Prompt-Injection Shield
-9. Deep Research Mode
-10. Meeting Copilot
-11. Personal Document Vault
-12. Multi-Agent Team
-13. Hinglish Real-Time Voice
-14. Voice-Print Security (convenience signal only; never sole authentication)
-15. GitHub Auto Developer
-16. Scam & Phishing Guard
-17. Proactive Alerts
-18. Voice Workflow Builder
-19. Offline Mode
-20. Activity Log + Kill Switch
+The additional advanced capabilities are part of the original Jarvis product scope, not a separate product or a second feature list. They are grouped into the original areas below; detailed engineering acceptance checks remain in [ADVANCED_FEATURES_SPEC.md](ADVANCED_FEATURES_SPEC.md).
 
-Implementation order starts with the trust foundation: approval gate, audit log, kill switch, prompt-injection boundaries and local-first privacy. See the specification for phase-by-phase acceptance criteria.
+- **Voice brain:** Hinglish real-time voice, interruption, optional voice-print convenience signal, voice workflow creation and proactive spoken alerts.
+- **Personal AI brain:** Long-term user-controlled memory, Digital Twin what-if planning, Deep Research, Meeting Copilot and scoped Multi-Agent collaboration.
+- **Phone assistance and controls:** Autonomous Agent Mode, screen understanding and accessibility computer control, with explicit approval for consequential actions.
+- **Multi-step routines:** Voice Workflow Builder, safe agent orchestration, cancellation and recovery.
+- **Camera and information tools:** Scam/phishing checks, document understanding and research source collection.
+- **Device and smart-home integrations:** Local-first privacy, offline operation and explicit permission boundaries for connected systems.
+- **Learning and advanced tools:** Digital Twin simulations, research synthesis and GitHub-assisted development with patch review.
+- **Reliability, privacy and delivery:** Safety Approval Gate, Prompt-Injection Shield, Self-Healing, encrypted Personal Document Vault, Activity Log, Kill Switch and user-controlled data export/deletion.
+
+The 3D Jarvis visual design is a shared interface requirement across all feature areas, not a separate feature.
 
 ## Implementation status (updated 2026-12-08)
 
@@ -126,32 +115,9 @@ The Phase A foundation and reminder reboot-recovery integration are present in c
 ## Current repository baseline (reviewed)
 The existing Android project has a basic activity, a command engine, an accessibility service, a foreground speech service, provider API calls, and a GitHub Actions debug-APK workflow. Several roadmap items are not implemented yet. Do not describe them as completed until code and device tests verify them.
 
-## Unified feature implementation progress — 20 requested capabilities
+## Integrated implementation progress by original Jarvis area
 
-This status is code-level only. No row is considered device-verified until it is tested on the target phone.
-
-| # | Feature | Current implementation | Remaining work |
-|---|---|---|---|
-| 1 | Autonomous Agent Mode | Bounded visible task-plan preview; sensitive steps flagged | Safe reversible-action executor, cancellation and approval wiring |
-| 2 | Long-Term Memory | Encrypted user-controlled add/view/delete/clear/export; 100-item cap | retention controls and restore/export validation |
-| 3 | Safety Approval Gate | Central policy normalizes spaces/hyphens and classifies sensitive action prefixes; blank actions deny; screen tap uses exact-action one-use tokens | Wire every consequential executor to token consumption and add adversarial tests |
-| 4 | Digital Twin Mode | Encrypted profile and labelled what-if worksheet | Real scenario model, assumptions and comparison outputs |
-| 5 | Self-Healing Jarvis | Bounded voice-recognition retries (max 5) and local diagnostics | Crash persistence, recovery queue and device-specific recovery tests |
-| 6 | Screen Understanding + Computer Control | User-initiated screen preview; accessibility tap requires exact visible-label approval | More UI actions, node freshness checks and accessibility device tests |
-| 7 | Local-First Privacy | Encrypted memory, vault, profile, log; cloud AI consent defaults OFF; new local privacy dashboard, consent toggle and explicit memory/vault-index export | Full data export/delete audit, privacy dashboard coverage and network inspection |
-| 8 | Prompt-Injection Shield | Screens and vault text are labelled untrusted; common injection phrases flagged | Apply structured boundaries to every provider, web and tool input; adversarial tests |
-| 9 | Deep Research Mode | User-initiated web search entry point | Source collection, evidence synthesis, citations and uncertainty labels |
-| 10 | Meeting Copilot | User-pasted notes -> action-item extraction; no covert recording | Agenda templates, consent-first recording/transcription and reminder linking |
-| 11 | Personal Document Vault | User-selected text import, AES-GCM Keystore encryption, local search/open/delete | More formats, export, index integrity and large-file/device tests |
-| 12 | Multi-Agent Team | Planner/researcher/checker role preview | Actual isolated agents, scoped tools, shared approval gate and orchestration tests |
-| 13 | Hinglish Real-Time Voice | Hindi/English selection, stop command and TTS speed control | Reliable mixed-language recognition, streaming and wake-word engine |
-| 14 | Voice-Print Security | Explicitly reports not enabled; voice alone never authenticates | Optional on-device speaker signal plus spoof testing; device auth remains mandatory |
-| 15 | GitHub Auto Developer | Opens repository read-only | Authenticated issue/file review, patch preview and CI integration; no silent merge |
-| 16 | Scam & Phishing Guard | Local heuristic checks for pressure, OTP/password and shortened-link indicators | Reputation/source checks, file analysis and false-positive evaluation |
-| 17 | Proactive Alerts | Local reminders, reboot recovery, notification permission, default 22:00–07:00 quiet hours and custom start/end time pickers | Reminder categories and device delivery tests |
-| 18 | Voice Workflow Builder | Custom routine create/list/edit/delete/invoke controls | Voice-to-routine creation, arbitrary safe steps, preview and undo |
-| 19 | Offline Mode | Basic local commands and explicit capability disclosure | Cached knowledge and offline speech/model integration |
-| 20 | Activity Log + Kill Switch | Encrypted bounded event log, clear control, emergency stop and approval invalidation | Verify every background job/listener is cancelled and test on device |
+Advanced capabilities are tracked under the original product areas rather than as a second user-facing feature list. The engineering acceptance checklist remains in ADVANCED_FEATURES_SPEC.md. Long-Term Memory now has configurable retention limits (25, 50 or 100 items), duplicate-safe import, and clean export. Automated validation is pending for this change.
 
 ### Integrated verification status
 
