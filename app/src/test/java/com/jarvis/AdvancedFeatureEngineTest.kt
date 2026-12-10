@@ -17,6 +17,25 @@ class AdvancedFeatureEngineTest {
         assertTrue(AdvancedFeatureEngine.planTask("paise transfer karo").single().approvalRequired)
     }
 
+    @Test fun autonomousAgentRunsOnlyExactSafeAllowlistSteps() {
+        val steps = AdvancedFeatureEngine.planTask(
+            "open calendar then send message then open settings then execute shell"
+        )
+        val runnable = AdvancedFeatureEngine.runnableAgentSteps(steps)
+        assertEquals(listOf("OPEN_CALENDAR", "OPEN_SETTINGS"), runnable.map { it.actionKey })
+        assertTrue(runnable.none { it.approvalRequired })
+        assertTrue(steps.size > runnable.size)
+    }
+
+    @Test fun autonomousAgentRejectsForgedAndUnknownActionKeys() {
+        val forged = listOf(
+            AdvancedFeatureEngine.PlanStep("fake", false, "DELETE_FILES"),
+            AdvancedFeatureEngine.PlanStep("sensitive", true, "OPEN_CALENDAR"),
+            AdvancedFeatureEngine.PlanStep("unknown", false, "RUN_SHELL")
+        )
+        assertTrue(AdvancedFeatureEngine.runnableAgentSteps(forged).isEmpty())
+    }
+
     @Test fun agentPlanMarksUnsupportedAndSensitiveStepsAsNonRunnable() {
         val steps = AdvancedFeatureEngine.planTask("open calendar then send message then search web")
         assertEquals("OPEN_CALENDAR", steps[0].actionKey)
