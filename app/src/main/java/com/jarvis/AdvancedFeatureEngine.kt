@@ -44,6 +44,7 @@ object AdvancedFeatureEngine {
             value in setOf("open calendar", "calendar kholo", "calendar khol do", "कैलेंडर खोलो") -> "OPEN_CALENDAR"
             value in setOf("open settings", "settings kholo", "settings khol do", "सेटिंग्स खोलो") -> "OPEN_SETTINGS"
             value in setOf("open clock", "open alarm", "clock kholo", "alarm kholo", "घड़ी खोलो", "अलार्म खोलो") -> "OPEN_CLOCK"
+            value in setOf("open browser", "browser kholo", "browser khol do", "ब्राउज़र खोलो") -> "OPEN_BROWSER"
             else -> null
         }
     }
@@ -52,7 +53,7 @@ object AdvancedFeatureEngine {
     fun runnableAgentSteps(steps: List<PlanStep>): List<PlanStep> =
         steps.filter { step ->
             !step.approvalRequired &&
-                step.actionKey in setOf("OPEN_CALENDAR", "OPEN_SETTINGS", "OPEN_CLOCK") &&
+                step.actionKey in setOf("OPEN_CALENDAR", "OPEN_SETTINGS", "OPEN_CLOCK", "OPEN_BROWSER") &&
                 !SafetyCenter.requiresApproval(step.actionKey.orEmpty())
         }
 

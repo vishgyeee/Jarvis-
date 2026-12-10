@@ -10,6 +10,8 @@ class AdvancedFeatureEngineTest {
         assertEquals("OPEN_CALENDAR", AdvancedFeatureEngine.supportedReversibleAction(" Open Calendar "))
         assertEquals("OPEN_SETTINGS", AdvancedFeatureEngine.supportedReversibleAction("settings kholo"))
         assertEquals("OPEN_CLOCK", AdvancedFeatureEngine.supportedReversibleAction("open alarm"))
+        assertEquals("OPEN_BROWSER", AdvancedFeatureEngine.supportedReversibleAction("open browser"))
+        assertEquals("OPEN_BROWSER", AdvancedFeatureEngine.supportedReversibleAction("ब्राउज़र खोलो"))
         assertEquals(null, AdvancedFeatureEngine.supportedReversibleAction("send message"))
         assertEquals(null, AdvancedFeatureEngine.supportedReversibleAction("delete files"))
         assertEquals(null, AdvancedFeatureEngine.supportedReversibleAction("search the web"))
@@ -386,6 +388,10 @@ class AdvancedFeatureEngineTest {
         val hindi = AdvancedFeatureEngine.planTask("calendar kholo aur settings kholo फिर alarm kholo")
         assertEquals(3, hindi.size)
         assertEquals(listOf("OPEN_CALENDAR", "OPEN_SETTINGS", "OPEN_CLOCK"), hindi.map { it.actionKey })
+
+        val browser = AdvancedFeatureEngine.planTask("open browser then browser kholo")
+        assertEquals(listOf("OPEN_BROWSER", "OPEN_BROWSER"), browser.map { it.actionKey })
+        assertEquals(2, AdvancedFeatureEngine.runnableAgentSteps(browser).size)
     }
 
     @Test fun autonomousAgentDoesNotRunMixedOrExtraTextAsAnAllowlistedAction() {
@@ -418,9 +424,10 @@ class AdvancedFeatureEngineTest {
             AdvancedFeatureEngine.PlanStep("forged safe label", false, "SEND_MESSAGE"),
             AdvancedFeatureEngine.PlanStep("unknown", false, "OPEN_CONTACTS"),
             AdvancedFeatureEngine.PlanStep("approval", true, "OPEN_CALENDAR"),
-            AdvancedFeatureEngine.PlanStep("valid", false, "OPEN_CLOCK")
+            AdvancedFeatureEngine.PlanStep("valid", false, "OPEN_CLOCK"),
+            AdvancedFeatureEngine.PlanStep("browser", false, "OPEN_BROWSER")
         )
-        assertEquals(listOf("OPEN_CLOCK"), AdvancedFeatureEngine.runnableAgentSteps(forged).map { it.actionKey })
+        assertEquals(listOf("OPEN_CLOCK", "OPEN_BROWSER"), AdvancedFeatureEngine.runnableAgentSteps(forged).map { it.actionKey })
     }
 
 }

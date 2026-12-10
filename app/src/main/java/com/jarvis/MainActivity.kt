@@ -339,7 +339,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         prefs.edit().remove("chat_history").apply()
                         statusView.text = "Saved chat memory clear kar di gayi."
                     }
-                    .show()
+                    .showJarvis3D()
             }
         }
         settingsPanel.addView(clearMemoryButton)
@@ -395,7 +395,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         statusView.text = "Activity log clear kar diya."
                     }
                     .setPositiveButton("Close", null)
-                    .show()
+                    .showJarvis3D()
             }
         }
         settingsPanel.addView(activityLogButton)
@@ -426,6 +426,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 child.setPadding(dp(14), dp(12), dp(14), dp(12))
             }
         }
+        Jarvis3DStyle.apply(settingsPanel)
         val settingsButton = Button(this).apply {
             text = "⚙  SETTINGS"
             setOnClickListener {
@@ -437,7 +438,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     .setTitle("JARVIS SETTINGS")
                     .setView(settingsScroll)
                     .setNegativeButton("CLOSE", null)
-                    .show()
+                    .showJarvis3D()
             }
         }
         root.addView(settingsButton)
@@ -470,6 +471,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setBackgroundColor(Color.parseColor("#040914"))
             addView(root)
         }
+        Jarvis3DStyle.apply(page)
         setContentView(page)
 
         engine = CommandEngine(this, tts) { reply ->
@@ -515,13 +517,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                                         .putString("custom_routines", latest.toString()).apply()
                                     statusView.text = "Routine delete kar di: " + selected.optString("name")
                                 }
-                                .show()
+                                .showJarvis3D()
                         }
                     }
-                    .show()
+                    .showJarvis3D()
             }
             .setNegativeButton("Close", null)
-            .show()
+            .showJarvis3D()
     }
 
     private fun readCustomRoutines(): JSONArray = try {
@@ -590,7 +592,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 prefs.edit().putString("custom_routines", routines.toString()).apply()
                 statusView.text = "Routine saved: " + name + ". Voice command: Jarvis, routine " + name + " chalao."
             }
-            .show()
+            .showJarvis3D()
     }
 
     private fun requestBackgroundListening() {
