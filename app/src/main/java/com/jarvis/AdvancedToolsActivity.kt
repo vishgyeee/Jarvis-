@@ -416,7 +416,7 @@ class AdvancedToolsActivity : Activity() {
                     step.approvalRequired -> " [BLOCKED — APPROVAL REQUIRED]"
                     else -> " [UNSUPPORTED — SKIPPED]"
                 }
-            } + "\n\nSupported actions: open Calendar, Settings, Clock, and the default web browser. Jarvis opens one app at a time; return to Jarvis before the next step. Sensitive and unknown actions are never run."
+            } + "\n\nSupported actions: open Calendar, Settings, Clock, Browser, Maps, and Calculator. Jarvis opens one app at a time; return to Jarvis before the next step. Sensitive and unknown actions are never run."
             AlertDialog.Builder(this)
                 .setTitle("Review agent plan")
                 .setMessage(details)
@@ -446,6 +446,7 @@ class AdvancedToolsActivity : Activity() {
             .setNegativeButton("Stop agent", null)
             .create()
         dialog.setOnShowListener {
+            Jarvis3DStyle.styleDialog(dialog)
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
                 guard.cancel()
                 agentRunToken++
@@ -458,6 +459,7 @@ class AdvancedToolsActivity : Activity() {
                 showText("Agent cancelled", "$completed safe step(s) complete hue. Baaki steps rok diye.")
             }
         }
+        dialog.setCanceledOnTouchOutside(false)
         dialog.setOnCancelListener {
             if (agentRunToken == token) {
                 guard.cancel()
@@ -469,7 +471,6 @@ class AdvancedToolsActivity : Activity() {
                 SafetyCenter.record(this, "AGENT_RUN_CANCELLED")
             }
         }
-        dialog.setOnShowListener { Jarvis3DStyle.styleDialog(dialog) }
         dialog.show()
 
         fun runNext() {
@@ -505,6 +506,8 @@ class AdvancedToolsActivity : Activity() {
                 "OPEN_SETTINGS" -> Intent(android.provider.Settings.ACTION_SETTINGS)
                 "OPEN_CLOCK" -> Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
                 "OPEN_BROWSER" -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com"))
+                "OPEN_MAPS" -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=nearby places"))
+                "OPEN_CALCULATOR" -> Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.APP_CALCULATOR")
                 else -> null
             }
             try {

@@ -392,6 +392,10 @@ class AdvancedFeatureEngineTest {
         val browser = AdvancedFeatureEngine.planTask("open browser then browser kholo")
         assertEquals(listOf("OPEN_BROWSER", "OPEN_BROWSER"), browser.map { it.actionKey })
         assertEquals(2, AdvancedFeatureEngine.runnableAgentSteps(browser).size)
+
+        val extra = AdvancedFeatureEngine.planTask("open maps then calculator kholo")
+        assertEquals(listOf("OPEN_MAPS", "OPEN_CALCULATOR"), extra.map { it.actionKey })
+        assertEquals(2, AdvancedFeatureEngine.runnableAgentSteps(extra).size)
     }
 
     @Test fun autonomousAgentDoesNotRunMixedOrExtraTextAsAnAllowlistedAction() {
@@ -425,9 +429,12 @@ class AdvancedFeatureEngineTest {
             AdvancedFeatureEngine.PlanStep("unknown", false, "OPEN_CONTACTS"),
             AdvancedFeatureEngine.PlanStep("approval", true, "OPEN_CALENDAR"),
             AdvancedFeatureEngine.PlanStep("valid", false, "OPEN_CLOCK"),
-            AdvancedFeatureEngine.PlanStep("browser", false, "OPEN_BROWSER")
+            AdvancedFeatureEngine.PlanStep("browser", false, "OPEN_BROWSER"),
+            AdvancedFeatureEngine.PlanStep("maps", false, "OPEN_MAPS"),
+            AdvancedFeatureEngine.PlanStep("calculator", false, "OPEN_CALCULATOR")
         )
-        assertEquals(listOf("OPEN_CLOCK", "OPEN_BROWSER"), AdvancedFeatureEngine.runnableAgentSteps(forged).map { it.actionKey })
+        assertEquals(listOf("OPEN_CLOCK", "OPEN_BROWSER", "OPEN_MAPS", "OPEN_CALCULATOR"),
+            AdvancedFeatureEngine.runnableAgentSteps(forged).map { it.actionKey })
     }
 
 }
