@@ -52,6 +52,13 @@ object Jarvis3DStyle {
         button.minHeight = (50f * density).toInt()
         button.setPadding((16*density).toInt(), (12*density).toInt(), (16*density).toInt(), (12*density).toInt())
         button.elevation = 8f * density
+        (button.layoutParams as? ViewGroup.MarginLayoutParams)?.let { params ->
+            params.topMargin = (6f * density).toInt()
+            params.bottomMargin = (6f * density).toInt()
+            params.leftMargin = (2f * density).toInt()
+            params.rightMargin = (2f * density).toInt()
+            button.layoutParams = params
+        }
         if (Build.VERSION.SDK_INT >= 21) button.stateListAnimator = null
         button.setOnTouchListener { view, event ->
             when (event.actionMasked) {
