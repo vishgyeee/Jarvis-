@@ -73,6 +73,29 @@ class AdvancedFeatureEngineTest {
         assertEquals("one\ntwo", LongTermMemoryPolicy.exportLines(listOf(" one ", "two")))
     }
 
+    @Test fun longTermMemoryRetentionLimitIsValidatedAndKeepsNewestFacts() {
+        assertEquals(listOf(25, 50, 100), LongTermMemoryPolicy.RETENTION_LIMITS)
+        assertEquals(100, LongTermMemoryPolicy.normalizeLimit(999))
+        val retained = LongTermMemoryPolicy.trimToLimit((1..40).map { "fact $it" }, 25)
+        assertEquals(25, retained.size)
+        assertEquals("fact 16", retained.first())
+        assertEquals("fact 40", retained.last())
+    }
+
+    @Test fun longTermMemoryImportHonorsSelectedRetentionLimit() {
+        val imported = LongTermMemoryPolicy.importLines(
+            listOf("existing"), (1..30).joinToString("\n") { "new $it" }, 25
+        )
+        assertEquals(25, imported.size)
+        assertEquals("new 6", imported.first())
+        assertEquals("new 30", imported.last())
+    }
+
+    @Test fun longTermMemoryRetentionTrimsAndDeduplicatesLegacyData() {
+        val normalized = LongTermMemoryPolicy.trimToLimit(listOf("old", "same", "SAME", "new"), 2)
+        assertEquals(listOf("same", "new"), normalized)
+    }
+
     @Test fun genericAccessibilityTapAlwaysRequiresApproval() {
         assertTrue(SafetyCenter.requiresApproval("accessibility_tap"))
         assertTrue(SafetyCenter.requiresApproval("accessibility_tap:Open settings"))
