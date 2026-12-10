@@ -17,6 +17,25 @@ class AdvancedFeatureEngineTest {
         assertTrue(AdvancedFeatureEngine.planTask("paise transfer karo").single().approvalRequired)
     }
 
+    @Test fun autonomousAgentRunsOnlyExactSafeAllowlistSteps() {
+        val steps = AdvancedFeatureEngine.planTask(
+            "open calendar then send message then open settings then execute shell"
+        )
+        val runnable = AdvancedFeatureEngine.runnableAgentSteps(steps)
+        assertEquals(listOf("OPEN_CALENDAR", "OPEN_SETTINGS"), runnable.map { it.actionKey })
+        assertTrue(runnable.none { it.approvalRequired })
+        assertTrue(steps.size > runnable.size)
+    }
+
+    @Test fun autonomousAgentRejectsForgedAndUnknownActionKeys() {
+        val forged = listOf(
+            AdvancedFeatureEngine.PlanStep("fake", false, "DELETE_FILES"),
+            AdvancedFeatureEngine.PlanStep("sensitive", true, "OPEN_CALENDAR"),
+            AdvancedFeatureEngine.PlanStep("unknown", false, "RUN_SHELL")
+        )
+        assertTrue(AdvancedFeatureEngine.runnableAgentSteps(forged).isEmpty())
+    }
+
     @Test fun agentPlanMarksUnsupportedAndSensitiveStepsAsNonRunnable() {
         val steps = AdvancedFeatureEngine.planTask("open calendar then send message then search web")
         assertEquals("OPEN_CALENDAR", steps[0].actionKey)
@@ -322,6 +341,86 @@ class AdvancedFeatureEngineTest {
         assertEquals(1, Regex("<<<UNTRUSTED DATA END>>>").findAll(wrapped).count())
         assertTrue(wrapped.contains("\\u003c"))
         assertTrue(PromptInjectionShield.assess(payload).suspicious)
+    }
+
+    @Test fun digitalTwinIncludesAnnualizedDeltaAndSurplusRate() {
+        val result = AdvancedFeatureEngine.simulateBudget(40000.0, 20000.0, 10.0)
+            ?: throw AssertionError("Expected valid scenario")
+        assertEquals(18000.0, result.projectedSurplus, 0.001)
+        assertEquals(-24000.0, result.annualizedChange, 0.001)
+        assertEquals(45.0, result.projectedSurplusRatePercent, 0.001)
+        assertEquals(22000.0, result.projectedExpense, 0.001)
+    }
+
+    @Test fun digitalTwinComparisonSkipsInvalidScenariosAndDeduplicates() {
+        val rows = AdvancedFeatureEngine.compareBudgetScenarios(30000.0, 10000.0,
+            listOf(-10.0, 0.0, 10.0, 10.0, 501.0, Double.NaN))
+        assertEquals(3, rows.size)
+        assertEquals(listOf(-10.0, 0.0, 10.0), rows.map { it.expenseChangePercent })
+        assertEquals(21000.0, rows.first().projectedSurplus, 0.001)
+    }
+
+    @Test fun zeroIncomeDigitalTwinAvoidsDivisionByZero() {
+        val result = AdvancedFeatureEngine.simulateBudget(0.0, 0.0, 0.0)
+            ?: throw AssertionError("Expected valid zero scenario")
+        assertEquals(0.0, result.projectedSurplusRatePercent, 0.001)
+    }
+
+    @Test fun safetyGateRequiresApprovalForExpandedConsequentialActions() {
+        listOf("send_email:recipient", "share_location:live", "delete_account",
+            "github_merge:pull-13", "publish_release:v1", "unlock_door:front",
+            "accessibility_tap:settings").forEach {
+            assertTrue("Expected approval for $it", SafetyCenter.requiresApproval(it))
+        }
+        listOf("open_calendar", "show_weather", "read_screen").forEach {
+            assertFalse("Unexpected approval for $it", SafetyCenter.requiresApproval(it))
+        }
+    }
+
+
+    @Test fun autonomousAgentSplitsCommonEnglishAndHindiConnectors() {
+        val english = AdvancedFeatureEngine.planTask("open calendar and open settings then open clock")
+        assertEquals(3, english.size)
+        assertEquals(listOf("OPEN_CALENDAR", "OPEN_SETTINGS", "OPEN_CLOCK"), english.map { it.actionKey })
+
+        val hindi = AdvancedFeatureEngine.planTask("calendar kholo aur settings kholo फिर alarm kholo")
+        assertEquals(3, hindi.size)
+        assertEquals(listOf("OPEN_CALENDAR", "OPEN_SETTINGS", "OPEN_CLOCK"), hindi.map { it.actionKey })
+    }
+
+    @Test fun autonomousAgentDoesNotRunMixedOrExtraTextAsAnAllowlistedAction() {
+        val steps = AdvancedFeatureEngine.planTask("please open calendar for me; open calendar and send message")
+        assertEquals(3, steps.size)
+        assertEquals(null, steps[0].actionKey)
+        assertEquals("OPEN_CALENDAR", steps[1].actionKey)
+        assertTrue(steps[2].approvalRequired)
+        assertEquals(listOf("OPEN_CALENDAR"), AdvancedFeatureEngine.runnableAgentSteps(steps).map { it.actionKey })
+    }
+
+    @Test fun autonomousAgentCapsInputAndPlanLength() {
+        val steps = AdvancedFeatureEngine.planTask("open calendar; " + "open settings; ".repeat(100))
+        assertTrue(steps.size <= 8)
+        assertTrue(steps.all { it.title.length <= 190 })
+        assertTrue(AdvancedFeatureEngine.planTask("   ").isEmpty())
+    }
+
+    @Test fun autonomousAgentGuardStopsOnCancelKillSwitchAndStaleRun() {
+        val guard = AdvancedFeatureEngine.AgentRunGuard(7L)
+        assertTrue(guard.canContinue(7L, false))
+        assertFalse(guard.canContinue(7L, true))
+        assertFalse(guard.canContinue(8L, false))
+        guard.cancel()
+        assertFalse(guard.canContinue(7L, false))
+    }
+
+    @Test fun autonomousAgentNeverRunsApprovalRequiredOrUnknownSteps() {
+        val forged = listOf(
+            AdvancedFeatureEngine.PlanStep("forged safe label", false, "SEND_MESSAGE"),
+            AdvancedFeatureEngine.PlanStep("unknown", false, "OPEN_CONTACTS"),
+            AdvancedFeatureEngine.PlanStep("approval", true, "OPEN_CALENDAR"),
+            AdvancedFeatureEngine.PlanStep("valid", false, "OPEN_CLOCK")
+        )
+        assertEquals(listOf("OPEN_CLOCK"), AdvancedFeatureEngine.runnableAgentSteps(forged).map { it.actionKey })
     }
 
 }

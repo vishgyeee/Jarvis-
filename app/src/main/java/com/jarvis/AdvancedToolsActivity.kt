@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
@@ -20,6 +22,11 @@ import java.net.NetworkInterface
 
 class AdvancedToolsActivity : Activity() {
     private lateinit var status: TextView
+    private val agentHandler = Handler(Looper.getMainLooper())
+    private var agentRunToken = 0
+    private var activeAgentGuard: AdvancedFeatureEngine.AgentRunGuard? = null
+    private var waitingForAgentReturn = false
+    private var pendingAgentContinuation: (() -> Unit)? = null
     private val pickDocument = 71
     private val requestVoiceRoutine = 72
 
@@ -31,11 +38,11 @@ class AdvancedToolsActivity : Activity() {
         }
         val scroll = ScrollView(this)
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        status = TextView(this).apply { text = "Advanced Jarvis tools — local-first"; textSize = 18f }
+        status = TextView(this).apply { text = "Jarvis Features & Tools — one unified feature list"; textSize = 18f }
         content.addView(status)
         addButton(content, "Long-term memory: add / view / delete") { memoryMenu() }
         addButton(content, "Digital Twin: profile & what-if simulation") { digitalTwin() }
-        addButton(content, "Autonomous Agent: plan-only preview") { taskPlanner() }
+        addButton(content, "Autonomous Agent: plan, run safe steps, or cancel") { taskPlanner() }
         addButton(content, "Multi-Agent Team: planner / researcher / checker") { multiAgent() }
         addButton(content, "Meeting Copilot: notes & action items") { meetingCopilot() }
         addButton(content, "Document Vault: import encrypted text file") { chooseDocument() }
@@ -74,9 +81,7 @@ class AdvancedToolsActivity : Activity() {
         addButton(content, "Hinglish Voice status") {
             showText("Voice", "Hindi/English selection and speech interruption are available. True streaming Hinglish recognition and a low-power wake-word model are not implemented yet.")
         }
-        addButton(content, "Safety Approval Gate status") {
-            showText("Safety gate", "Sensitive actions are classified as requiring approval. Actions without a complete exact-action confirmation UI remain blocked; no silent send, publish, merge, trade or access-control action.")
-        }
+        addButton(content, "Safety Approval Gate: review protected actions") { safetyApprovalGate() }
         addButton(content, "Emergency Kill Switch: ON / OFF") { killSwitchMenu() }
         addButton(content, "View Activity Log") {
             showText("Activity log", SafetyCenter.activityLog(this).ifEmpty { listOf("No events yet") }.joinToString("\n"))
@@ -87,15 +92,28 @@ class AdvancedToolsActivity : Activity() {
         setContentView(root)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (waitingForAgentReturn) {
+            waitingForAgentReturn = false
+            val continuation = pendingAgentContinuation
+            pendingAgentContinuation = null
+            if (continuation != null) {
+                // Give the user time to see the running dialog and press Stop before another app opens.
+                agentHandler.postDelayed({ continuation.invoke() }, 1800L)
+            }
+        }
+    }
+
     private fun privacyCenter() {
         val cloudAllowed = SafetyCenter.isCloudAiAllowed(this)
         val memoryCount = LongTermMemory.all(this).size
         val documents = DocumentVault.list(this)
-        val summary = "Local data on this device:\\n" +
-            "• Long-term memory facts: $memoryCount\\n" +
-            "• Encrypted vault documents: ${documents.size}\\n" +
-            "• Activity log entries: ${SafetyCenter.activityLog(this).size}\\n" +
-            "• Cloud AI sharing: ${if (cloudAllowed) "ON (consented)" else "OFF (default)"}\\n\\n" +
+        val summary = "Local data on this device:\n" +
+            "• Long-term memory facts: $memoryCount\n" +
+            "• Encrypted vault documents: ${documents.size}\n" +
+            "• Activity log entries: ${SafetyCenter.activityLog(this).size}\n" +
+            "• Cloud AI sharing: ${if (cloudAllowed) "ON (consented)" else "OFF (default)"}\n\n" +
             "Memory, vault and profile data stay local unless you explicitly export or share them. " +
             "Cloud AI consent only controls provider requests; it does not mean other phone apps are monitored."
         AlertDialog.Builder(this).setTitle("Local Privacy Center")
@@ -302,6 +320,19 @@ class AdvancedToolsActivity : Activity() {
                 }
             }.setNegativeButton("Close", null).show()
     }
+    private fun safetyApprovalGate() {
+        val message = "Jarvis uses a deny-by-default gate for sensitive actions.\n\n" +
+            "Approval required: messages, SMS/WhatsApp/email, calls, delete/share/upload, permissions, purchases/payments/transfers, trades, door/vehicle control, GitHub merge/publish, shell execution and screen taps.\n\n" +
+            "The supported exact-action confirmation currently applies to a visible screen-label tap: Jarvis previews the screen, shows the exact label, asks for confirmation, then uses a short-lived one-time approval. Voice-triggered taps stay blocked.\n\n" +
+            "Other sensitive actions are not silently executed; where a dedicated confirmation flow is not implemented, they remain blocked or open only a draft."
+        AlertDialog.Builder(this).setTitle("Safety Approval Gate")
+            .setMessage(message)
+            .setNegativeButton("Close", null)
+            .setPositiveButton("Review exact screen action") { _, _ -> screenControls() }
+            .show()
+        SafetyCenter.record(this, "SAFETY_GATE_STATUS_VIEWED")
+    }
+
     private fun digitalTwin() {
         val prefs = EncryptedSharedPreferences.create(
             this, "jarvis_secure",
@@ -343,78 +374,166 @@ class AdvancedToolsActivity : Activity() {
                 if (result == null) {
                     showText("Scenario not calculated", "Valid numbers are required. Expense change must be between -100% and 500%.")
                 } else {
+                    val comparisons = AdvancedFeatureEngine.compareBudgetScenarios(
+                        income.text.toString().toDoubleOrNull() ?: Double.NaN,
+                        expense.text.toString().toDoubleOrNull() ?: Double.NaN,
+                        listOf(-10.0, 0.0, change.text.toString().toDoubleOrNull() ?: Double.NaN, 10.0)
+                    )
+                    val comparisonText = comparisons.joinToString("\n") {
+                        "${it.expenseChangePercent}% expense change → monthly surplus ₹${"%.2f".format(it.projectedSurplus)}"
+                    }
                     val answer = "Baseline monthly surplus: ₹${"%.2f".format(result.baselineSurplus)}\n" +
                         "Surplus after expense change: ₹${"%.2f".format(result.projectedSurplus)}\n" +
-                        "Difference: ₹${"%.2f".format(result.changeInSurplus)}\n\n" +
-                        "Assumption: income stays unchanged and expenses change by the percentage entered. " +
-                        "This is a what-if calculation, not a forecast.\n\n${question.text}"
-                    showText("What-if result", answer)
+                        "Monthly difference: ₹${"%.2f".format(result.changeInSurplus)}\n" +
+                        "Annualized difference: ₹${"%.2f".format(result.annualizedChange)}\n" +
+                        "Projected surplus rate: ${"%.1f".format(result.projectedSurplusRatePercent)}% of income\n\n" +
+                        "Comparison scenarios:\n${comparisonText}\n\n" +
+                        "Assumption: income stays unchanged and only expenses change by the percentage entered. " +
+                        "This is a transparent what-if calculation, not a forecast or recommendation.\n\n${question.text}"
+                    showText("Digital Twin — scenario result", answer)
                 }
                 SafetyCenter.record(this, "DIGITAL_TWIN_BUDGET_SCENARIO")
             }.show()
     }
 
     private fun taskPlanner() {
-        prompt("Agent task planner", "Try: open calendar then open settings") { task ->
+        prompt("Autonomous Agent", "Try: open calendar then send message then open settings") { task ->
             val steps = AdvancedFeatureEngine.planTask(task)
             if (steps.isEmpty()) {
-                showText("Agent planner", "Task likho.")
+                showText("Autonomous Agent", "Task likho.")
                 return@prompt
             }
-            val allRunnable = steps.all { !it.approvalRequired && it.actionKey != null }
+            val safeSteps = AdvancedFeatureEngine.runnableAgentSteps(steps)
+            val skippedCount = steps.size - safeSteps.size
             val details = steps.joinToString("\n") { step ->
                 step.title + when {
-                    step.approvalRequired -> " [APPROVAL REQUIRED — NOT RUN]"
-                    step.actionKey != null -> " [SUPPORTED SAFE ACTION]"
-                    else -> " [UNSUPPORTED — NOT RUN]"
+                    safeSteps.contains(step) -> " [SAFE — WILL RUN]"
+                    step.approvalRequired -> " [BLOCKED — APPROVAL REQUIRED]"
+                    else -> " [UNSUPPORTED — SKIPPED]"
                 }
-            } + "\n\nOnly reversible app-opening actions from Jarvis's allowlist can run. External, destructive, financial, communication and access-control steps are never auto-run."
-            val dialog = AlertDialog.Builder(this)
-                .setTitle("Autonomous Agent — plan preview")
+            } + "\n\nSupported actions: open Calendar, Settings, and Clock. Jarvis opens one app at a time; return to Jarvis before the next step. Sensitive and unknown actions are never run."
+            AlertDialog.Builder(this)
+                .setTitle("Review agent plan")
                 .setMessage(details)
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton(if (allRunnable) "Run approved-safe steps" else "Close", null)
-                .create()
-            dialog.setOnShowListener {
-                val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                if (!allRunnable) {
-                    button.setOnClickListener { dialog.dismiss() }
-                } else {
-                    button.setOnClickListener {
-                        dialog.dismiss()
-                        if (SafetyCenter.isKillSwitchActive(this)) {
-                            showText("Agent stopped", "Emergency Kill Switch active hai.")
-                            return@setOnClickListener
-                        }
-                        var completed = 0
-                        try {
-                            steps.forEach { step ->
-                                if (SafetyCenter.isKillSwitchActive(this)) {
-                                    SafetyCenter.record(this, "AGENT_SAFE_TASK_CANCELLED_BY_KILL_SWITCH")
-                                    throw InterruptedException("Kill switch activated")
-                                }
-                                val intent = when (step.actionKey) {
-                                    "OPEN_CALENDAR" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
-                                    "OPEN_SETTINGS" -> Intent(android.provider.Settings.ACTION_SETTINGS)
-                                    "OPEN_CLOCK" -> Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
-                                    else -> throw IllegalStateException("Unsupported action")
-                                }
-                                startActivity(intent)
-                                completed++
-                                SafetyCenter.record(this, "AGENT_SAFE_ACTION_${step.actionKey}")
-                            }
-                            SafetyCenter.record(this, "AGENT_SAFE_TASK_COMPLETED")
-                            showText("Agent task complete", "$completed reversible app-opening action(s) launched.")
-                        } catch (_: Exception) {
-                            SafetyCenter.record(this, "AGENT_SAFE_TASK_PARTIAL_FAILURE")
-                            showText("Agent task stopped", "$completed action(s) launched. The next app was unavailable or could not be opened.")
-                        }
-                    }
+                .setPositiveButton(if (safeSteps.isEmpty()) "Close" else "Run safe steps") { _, _ ->
+                    if (safeSteps.isNotEmpty()) executeAgentSteps(safeSteps, skippedCount)
                 }
-            }
-            dialog.show()
+                .show()
             SafetyCenter.record(this, "AGENT_PLAN_PREVIEW")
         }
+    }
+
+    private fun executeAgentSteps(steps: List<AdvancedFeatureEngine.PlanStep>, skipped: Int) {
+        if (SafetyCenter.isKillSwitchActive(this)) {
+            showText("Agent stopped", "Emergency Kill Switch active hai.")
+            return
+        }
+        val token = ++agentRunToken
+        val guard = AdvancedFeatureEngine.AgentRunGuard(token.toLong())
+        activeAgentGuard = guard
+        var index = 0
+        var completed = 0
+        val progress = TextView(this).apply { text = "Agent shuru ho raha hai..." }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Autonomous Agent running")
+            .setView(progress)
+            .setNegativeButton("Stop agent", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+                guard.cancel()
+                agentRunToken++
+                agentHandler.removeCallbacksAndMessages(null)
+                waitingForAgentReturn = false
+                pendingAgentContinuation = null
+                activeAgentGuard = null
+                SafetyCenter.record(this, "AGENT_RUN_CANCELLED_BY_USER")
+                dialog.dismiss()
+                showText("Agent cancelled", "$completed safe step(s) complete hue. Baaki steps rok diye.")
+            }
+        }
+        dialog.setOnCancelListener {
+            if (agentRunToken == token) {
+                guard.cancel()
+                agentRunToken++
+                agentHandler.removeCallbacksAndMessages(null)
+                waitingForAgentReturn = false
+                pendingAgentContinuation = null
+                activeAgentGuard = null
+                SafetyCenter.record(this, "AGENT_RUN_CANCELLED")
+            }
+        }
+        dialog.show()
+
+        fun runNext() {
+            if (!dialog.isShowing) return
+            val killSwitchActive = SafetyCenter.isKillSwitchActive(this)
+            if (!guard.canContinue(agentRunToken.toLong(), killSwitchActive)) {
+                guard.cancel()
+                agentRunToken++
+                waitingForAgentReturn = false
+                pendingAgentContinuation = null
+                activeAgentGuard = null
+                SafetyCenter.record(this, if (killSwitchActive) "AGENT_RUN_STOPPED_BY_KILL_SWITCH" else "AGENT_RUN_STOPPED_STALE")
+                dialog.dismiss()
+                showText("Agent stopped", if (killSwitchActive) {
+                    "$completed safe step(s) complete hue. Kill Switch active ho gaya."
+                } else {
+                    "$completed safe step(s) complete hue. Run cancel ya replace ho gaya."
+                })
+                return
+            }
+            if (index >= steps.size) {
+                SafetyCenter.record(this, "AGENT_SAFE_TASK_COMPLETED")
+                activeAgentGuard = null
+                waitingForAgentReturn = false
+                pendingAgentContinuation = null
+                dialog.dismiss()
+                showText("Agent complete", "$completed safe step(s) complete hue. $skipped sensitive/unsupported step(s) execute nahi kiye gaye.")
+                return
+            }
+            val step = steps[index++]
+            val intent = when (step.actionKey) {
+                "OPEN_CALENDAR" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
+                "OPEN_SETTINGS" -> Intent(android.provider.Settings.ACTION_SETTINGS)
+                "OPEN_CLOCK" -> Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
+                else -> null
+            }
+            try {
+                if (intent == null || step.approvalRequired ||
+                    SafetyCenter.requiresApproval(step.actionKey.orEmpty())) {
+                    SafetyCenter.record(this, "AGENT_STEP_BLOCKED_POLICY")
+                    progress.text = "Blocked an action by policy. Moving to the next safe step..."
+                    agentHandler.postDelayed({ runNext() }, 650L)
+                } else {
+                    waitingForAgentReturn = true
+                    startActivity(intent)
+                    completed++
+                    SafetyCenter.record(this, "AGENT_SAFE_ACTION_${step.actionKey}")
+                    progress.text = "Opened ${step.title}. Return to Jarvis to continue; tap Stop to cancel."
+                    pendingAgentContinuation = { runNext() }
+                }
+            } catch (_: Exception) {
+                waitingForAgentReturn = false
+                pendingAgentContinuation = null
+                SafetyCenter.record(this, "AGENT_SAFE_ACTION_FAILED")
+                progress.text = "Could not open ${step.title}. Skipping to the next step..."
+                agentHandler.postDelayed({ runNext() }, 650L)
+            }
+        }
+        SafetyCenter.record(this, "AGENT_SAFE_TASK_STARTED")
+        agentHandler.post { runNext() }
+    }
+
+    override fun onDestroy() {
+        activeAgentGuard?.cancel()
+        activeAgentGuard = null
+        waitingForAgentReturn = false
+        pendingAgentContinuation = null
+        agentRunToken++
+        agentHandler.removeCallbacksAndMessages(null)
+        super.onDestroy()
     }
 
     private fun multiAgent() {

@@ -7,6 +7,16 @@ package com.jarvis
 object AdvancedFeatureEngine {
     data class PlanStep(val title: String, val approvalRequired: Boolean, val actionKey: String? = null)
 
+    /** Small, testable guard for cancellation, stale runs, and the emergency stop. */
+    class AgentRunGuard(private val runId: Long) {
+        @Volatile private var cancelled = false
+
+        fun cancel() { cancelled = true }
+
+        fun canContinue(activeRunId: Long, killSwitchActive: Boolean): Boolean =
+            !cancelled && runId == activeRunId && !killSwitchActive
+    }
+
     private val sensitiveWords = setOf(
         "send", "message", "email", "call", "delete", "remove", "purchase",
         "buy", "pay", "transfer", "trade", "unlock", "door", "vehicle",
@@ -38,11 +48,20 @@ object AdvancedFeatureEngine {
         }
     }
 
+    /** Only exact, non-sensitive actions from the reversible allowlist may execute. */
+    fun runnableAgentSteps(steps: List<PlanStep>): List<PlanStep> =
+        steps.filter { step ->
+            !step.approvalRequired &&
+                step.actionKey in setOf("OPEN_CALENDAR", "OPEN_SETTINGS", "OPEN_CLOCK") &&
+                !SafetyCenter.requiresApproval(step.actionKey.orEmpty())
+        }
+
     fun planTask(task: String): List<PlanStep> {
-        val clean = task.trim().replace(Regex("\\s+"), " ")
+        // Bound input before parsing so a pasted paragraph cannot create an oversized run.
+        val clean = task.trim().take(1200).replace(Regex("\\s+"), " ")
         if (clean.isEmpty()) return emptyList()
         val parts = clean.split(
-            Regex("\\s*(?:;|\\b(?:and then|then|phir|aur phir)\\b)\\s*", RegexOption.IGNORE_CASE)
+            Regex("\\s*(?:;|,|\\b(?:and then|then|and|phir|aur phir|aur)\\b|और|फिर)\\s*", RegexOption.IGNORE_CASE)
         ).map { it.trim() }.filter { it.isNotEmpty() }.take(8)
         return parts.mapIndexed { index, part ->
             PlanStep("Step ${index + 1}: ${part.take(180)}", needsApproval(part), supportedReversibleAction(part))
@@ -52,10 +71,14 @@ object AdvancedFeatureEngine {
     data class BudgetScenario(
         val baselineSurplus: Double,
         val projectedSurplus: Double,
-        val changeInSurplus: Double
+        val changeInSurplus: Double,
+        val expenseChangePercent: Double,
+        val projectedExpense: Double,
+        val annualizedChange: Double,
+        val projectedSurplusRatePercent: Double
     )
 
-    /** A transparent arithmetic worksheet, not a forecast or financial recommendation. */
+    /** Transparent arithmetic only; it is not a forecast or financial recommendation. */
     fun simulateBudget(monthlyIncome: Double, monthlyExpense: Double, expenseChangePercent: Double): BudgetScenario? {
         if (!monthlyIncome.isFinite() || !monthlyExpense.isFinite() ||
             !expenseChangePercent.isFinite() || monthlyIncome < 0.0 || monthlyExpense < 0.0 ||
@@ -63,8 +86,15 @@ object AdvancedFeatureEngine {
         val baseline = monthlyIncome - monthlyExpense
         val projectedExpense = monthlyExpense * (1.0 + expenseChangePercent / 100.0)
         val projected = monthlyIncome - projectedExpense
-        return BudgetScenario(baseline, projected, projected - baseline)
+        val surplusRate = if (monthlyIncome == 0.0) 0.0 else projected / monthlyIncome * 100.0
+        return BudgetScenario(baseline, projected, projected - baseline, expenseChangePercent,
+            projectedExpense, (projected - baseline) * 12.0, surplusRate)
     }
+
+    /** Returns valid comparison rows in input order; invalid percentages are ignored. */
+    fun compareBudgetScenarios(monthlyIncome: Double, monthlyExpense: Double,
+        expenseChangesPercent: List<Double>): List<BudgetScenario> =
+        expenseChangesPercent.distinct().mapNotNull { simulateBudget(monthlyIncome, monthlyExpense, it) }
 
     data class RoutineDraft(val alarm: Boolean, val news: Boolean, val calendar: Boolean) {
         fun hasSteps(): Boolean = alarm || news || calendar

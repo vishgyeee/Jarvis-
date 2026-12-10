@@ -401,7 +401,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         settingsPanel.addView(activityLogButton)
 
         val advancedToolsButton = Button(this).apply {
-            text = "Advanced Jarvis Features (20)"
+            text = "JARVIS FEATURES — ALL TOOLS"
             setOnClickListener {
                 startActivity(Intent(this@MainActivity, AdvancedToolsActivity::class.java))
             }
