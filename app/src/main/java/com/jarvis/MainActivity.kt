@@ -300,14 +300,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
 
-        root.addView(providerButton)
-        root.addView(languageButton)
-        root.addView(styleButton)
-        root.addView(speechRateButton)
-        root.addView(notificationPermissionButton)
-        root.addView(routineButton)
-        root.addView(manageRoutineButton)
-        root.addView(memoryToggle)
+        val settingsPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(12), dp(18), dp(18))
+            setBackgroundColor(Color.parseColor("#071426"))
+        }
+        settingsPanel.addView(providerButton)
+        settingsPanel.addView(languageButton)
+        settingsPanel.addView(styleButton)
+        settingsPanel.addView(speechRateButton)
+        settingsPanel.addView(notificationPermissionButton)
+        settingsPanel.addView(routineButton)
+        settingsPanel.addView(manageRoutineButton)
+        settingsPanel.addView(memoryToggle)
         val longTermMemoryCloudToggle = CheckBox(this).apply {
             text = "Include saved long-term facts in cloud AI chats (optional)"
             setTextColor(Color.WHITE)
@@ -321,7 +326,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     "Saved facts will stay on this device and will not be added to cloud prompts."
             }
         }
-        root.addView(longTermMemoryCloudToggle)
+        settingsPanel.addView(longTermMemoryCloudToggle)
         val clearMemoryButton = Button(this).apply {
             text = "Saved chat memory clear karo"
             setOnClickListener {
@@ -337,7 +342,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     .show()
             }
         }
-        root.addView(clearMemoryButton)
+        settingsPanel.addView(clearMemoryButton)
 
         val cloudConsent = CheckBox(this).apply {
             text = "Allow sending my questions to the selected cloud AI provider"
@@ -352,7 +357,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     "Cloud AI permission OFF. Questions stay on this device and cloud requests are blocked."
             }
         }
-        root.addView(cloudConsent)
+        settingsPanel.addView(cloudConsent)
 
         val killSwitchButton = Button(this).apply {
             text = "EMERGENCY STOP — Jarvis band karo"
@@ -366,7 +371,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 statusView.text = "Emergency stop active. Voice commands aur cloud AI requests blocked hain."
             }
         }
-        root.addView(killSwitchButton)
+        settingsPanel.addView(killSwitchButton)
 
         val resumeButton = Button(this).apply {
             text = "Jarvis dobara chalu karo"
@@ -375,7 +380,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 statusView.text = "Jarvis re-enabled. Background listening alag se start karna hoga."
             }
         }
-        root.addView(resumeButton)
+        settingsPanel.addView(resumeButton)
 
         val activityLogButton = Button(this).apply {
             text = "Activity Log dekho"
@@ -393,7 +398,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     .show()
             }
         }
-        root.addView(activityLogButton)
+        settingsPanel.addView(activityLogButton)
 
         val advancedToolsButton = Button(this).apply {
             text = "Advanced Jarvis Features (20)"
@@ -401,10 +406,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 startActivity(Intent(this@MainActivity, AdvancedToolsActivity::class.java))
             }
         }
-        root.addView(advancedToolsButton)
+        settingsPanel.addView(advancedToolsButton)
 
-        root.addView(keyBox)
-        root.addView(saveButton)
+        settingsPanel.addView(keyBox)
+        settingsPanel.addView(saveButton)
+        val settingsButton = Button(this).apply {
+            text = "⚙  SETTINGS"
+            setOnClickListener {
+                val settingsScroll = ScrollView(this@MainActivity).apply {
+                    addView(settingsPanel)
+                }
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("JARVIS SETTINGS")
+                    .setView(settingsScroll)
+                    .setNegativeButton("CLOSE", null)
+                    .show()
+            }
+        }
+        root.addView(settingsButton)
         root.addView(micButton)
         root.addView(listeningButton)
 
