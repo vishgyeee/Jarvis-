@@ -386,6 +386,10 @@ class AdvancedFeatureEngineTest {
         val hindi = AdvancedFeatureEngine.planTask("calendar kholo aur settings kholo फिर alarm kholo")
         assertEquals(3, hindi.size)
         assertEquals(listOf("OPEN_CALENDAR", "OPEN_SETTINGS", "OPEN_CLOCK"), hindi.map { it.actionKey })
+
+        val browser = AdvancedFeatureEngine.planTask("open browser then browser kholo")
+        assertEquals(listOf("OPEN_BROWSER", "OPEN_BROWSER"), browser.map { it.actionKey })
+        assertEquals(2, AdvancedFeatureEngine.runnableAgentSteps(browser).size)
     }
 
     @Test fun autonomousAgentDoesNotRunMixedOrExtraTextAsAnAllowlistedAction() {
@@ -418,9 +422,10 @@ class AdvancedFeatureEngineTest {
             AdvancedFeatureEngine.PlanStep("forged safe label", false, "SEND_MESSAGE"),
             AdvancedFeatureEngine.PlanStep("unknown", false, "OPEN_CONTACTS"),
             AdvancedFeatureEngine.PlanStep("approval", true, "OPEN_CALENDAR"),
-            AdvancedFeatureEngine.PlanStep("valid", false, "OPEN_CLOCK")
+            AdvancedFeatureEngine.PlanStep("valid", false, "OPEN_CLOCK"),
+            AdvancedFeatureEngine.PlanStep("browser", false, "OPEN_BROWSER")
         )
-        assertEquals(listOf("OPEN_CLOCK"), AdvancedFeatureEngine.runnableAgentSteps(forged).map { it.actionKey })
+        assertEquals(listOf("OPEN_CLOCK", "OPEN_BROWSER"), AdvancedFeatureEngine.runnableAgentSteps(forged).map { it.actionKey })
     }
 
 }
