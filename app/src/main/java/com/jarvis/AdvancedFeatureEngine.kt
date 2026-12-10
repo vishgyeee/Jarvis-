@@ -83,6 +83,33 @@ object AdvancedFeatureEngine {
 
     data class ScamResult(val risk: String, val score: Int, val indicators: List<String>)
 
+    private val shortenerHosts = setOf(
+        "bit.ly", "tinyurl.com", "t.co", "goo.gl", "is.gd", "cutt.ly",
+        "rb.gy", "ow.ly", "tiny.cc", "shorturl.at", "bl.ink"
+    )
+    private val strongPhrases = setOf(
+        "otp", "password", "pin", "bank details", "otp bhejo", "otp batao", "pin batao",
+        "upi pin", "ओटीपी बताएं", "पिन बताएं", "यूपीआई पिन"
+    )
+
+    /** Single plain English words must match whole words so "shipping" never matches "pin". */
+    private fun containsPhrase(value: String, phrase: String): Boolean {
+        val singleAsciiWord = phrase.isNotEmpty() && phrase.all { it in 'a'..'z' }
+        return if (singleAsciiWord) {
+            Regex("(?<![a-z0-9])" + Regex.escape(phrase) + "(?![a-z0-9])").containsMatchIn(value)
+        } else {
+            value.contains(phrase)
+        }
+    }
+
+    /** Host of a URL without scheme, credentials, port, path or trailing punctuation. */
+    internal fun hostOf(url: String): String {
+        val withoutScheme = url.substringAfter("://", url)
+        val authority = withoutScheme.takeWhile { it != '/' && it != '?' && it != '#' }
+        return authority.substringAfterLast('@').substringBefore(':').lowercase()
+            .removePrefix("www.").trimEnd('.', ',', ')', ']', '>', '"', '\'', ';')
+    }
+
     fun assessScam(text: String): ScamResult {
         val value = text.lowercase()
         val indicators = mutableListOf<String>()
@@ -98,9 +125,9 @@ object AdvancedFeatureEngine {
             "खाता बंद", "तुरंत पैसे", "इनाम जीता", "लॉटरी लगी",
             "बिजली कनेक्शन", "पुलिस केस", "पार्सल रोका"
         )
-        suspiciousPhrases.filter { value.contains(it) }.forEach {
+        suspiciousPhrases.filter { containsPhrase(value, it) }.forEach {
             indicators.add("Sensitive or pressure phrase: $it")
-            score += if (it in listOf("otp", "password", "pin", "bank details", "otp bhejo", "otp batao", "pin batao", "upi pin", "ओटीपी बताएं", "पिन बताएं", "यूपीआई पिन")) 3 else 2
+            score += if (it in strongPhrases) 3 else 2
         }
         val urls = Regex("https?://[^\\s]+|www\\.[^\\s]+", RegexOption.IGNORE_CASE)
             .findAll(text).map { it.value }.toList()
@@ -108,12 +135,25 @@ object AdvancedFeatureEngine {
             indicators.add("Contains a link; verify the exact domain independently.")
             score += 1
         }
-        if (urls.any { it.contains("bit.ly") || it.contains("tinyurl") || it.contains("t.co") }) {
+        val hosts = urls.map { hostOf(it) }
+        if (hosts.any { it in shortenerHosts }) {
             indicators.add("Uses a shortened link that hides the destination.")
             score += 3
         }
+        if (hosts.any { Regex("^\\d{1,3}(\\.\\d{1,3}){3}$").matches(it) }) {
+            indicators.add("Link points to a raw IP address instead of a normal domain name.")
+            score += 3
+        }
+        if (hosts.any { it.contains("xn--") }) {
+            indicators.add("Link uses look-alike (punycode) domain characters.")
+            score += 2
+        }
+        if (urls.any { it.substringAfter("://", it).takeWhile { c -> c != '/' }.contains('@') }) {
+            indicators.add("Link contains an @ sign that can hide the real destination.")
+            score += 2
+        }
         if (Regex("\\b\\d{4,8}\\b").containsMatchIn(text) &&
-            listOf("otp", "code", "verify").any { value.contains(it) }) {
+            listOf("otp", "code", "verify", "verification").any { containsPhrase(value, it) }) {
             indicators.add("May be requesting a one-time verification code.")
             score += 3
         }
@@ -155,7 +195,8 @@ object AdvancedFeatureEngine {
 
     fun offlineCapabilities(): List<String> = listOf(
         "Torch aur volume commands (device support ke hisaab se)",
-        "Alarm aur timer screens kholna",
+        "Alarm (time ke saath), timer aur battery level",
+        "Offline calculator: \"5 plus 3\", \"20 percent of 500\", \"paanch guna teen\"",
         "Local saved routines dekhna/chalana",
         "Encrypted local memory aur document vault",
         "Task planning, meeting notes aur scam-pattern checks",
