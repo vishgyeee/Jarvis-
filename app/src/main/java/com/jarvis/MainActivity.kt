@@ -470,6 +470,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setBackgroundColor(Color.parseColor("#040914"))
             addView(root)
         }
+        Jarvis3DStyle.apply(page)
         setContentView(page)
 
         engine = CommandEngine(this, tts) { reply ->
