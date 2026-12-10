@@ -89,11 +89,11 @@ class AdvancedToolsActivity : Activity() {
         val cloudAllowed = SafetyCenter.isCloudAiAllowed(this)
         val memoryCount = LongTermMemory.all(this).size
         val documents = DocumentVault.list(this)
-        val summary = "Local data on this device:\\n" +
-            "• Long-term memory facts: $memoryCount\\n" +
-            "• Encrypted vault documents: ${documents.size}\\n" +
-            "• Activity log entries: ${SafetyCenter.activityLog(this).size}\\n" +
-            "• Cloud AI sharing: ${if (cloudAllowed) "ON (consented)" else "OFF (default)"}\\n\\n" +
+        val summary = "Local data on this device:\n" +
+            "• Long-term memory facts: $memoryCount\n" +
+            "• Encrypted vault documents: ${documents.size}\n" +
+            "• Activity log entries: ${SafetyCenter.activityLog(this).size}\n" +
+            "• Cloud AI sharing: ${if (cloudAllowed) "ON (consented)" else "OFF (default)"}\n\n" +
             "Memory, vault and profile data stay local unless you explicitly export or share them. " +
             "Cloud AI consent only controls provider requests; it does not mean other phone apps are monitored."
         AlertDialog.Builder(this).setTitle("Local Privacy Center")
@@ -301,9 +301,9 @@ class AdvancedToolsActivity : Activity() {
             }.setNegativeButton("Close", null).show()
     }
     private fun safetyApprovalGate() {
-        val message = "Jarvis uses a deny-by-default gate for sensitive actions.\\n\\n" +
-            "Approval required: messages, SMS/WhatsApp/email, calls, delete/share/upload, permissions, purchases/payments/transfers, trades, door/vehicle control, GitHub merge/publish, shell execution and screen taps.\\n\\n" +
-            "The supported exact-action confirmation currently applies to a visible screen-label tap: Jarvis previews the screen, shows the exact label, asks for confirmation, then uses a short-lived one-time approval. Voice-triggered taps stay blocked.\\n\\n" +
+        val message = "Jarvis uses a deny-by-default gate for sensitive actions.\n\n" +
+            "Approval required: messages, SMS/WhatsApp/email, calls, delete/share/upload, permissions, purchases/payments/transfers, trades, door/vehicle control, GitHub merge/publish, shell execution and screen taps.\n\n" +
+            "The supported exact-action confirmation currently applies to a visible screen-label tap: Jarvis previews the screen, shows the exact label, asks for confirmation, then uses a short-lived one-time approval. Voice-triggered taps stay blocked.\n\n" +
             "Other sensitive actions are not silently executed; where a dedicated confirmation flow is not implemented, they remain blocked or open only a draft."
         AlertDialog.Builder(this).setTitle("Safety Approval Gate")
             .setMessage(message)
@@ -359,17 +359,17 @@ class AdvancedToolsActivity : Activity() {
                         expense.text.toString().toDoubleOrNull() ?: Double.NaN,
                         listOf(-10.0, 0.0, change.text.toString().toDoubleOrNull() ?: Double.NaN, 10.0)
                     )
-                    val comparisonText = comparisons.joinToString("\\n") {
+                    val comparisonText = comparisons.joinToString("\n") {
                         "${it.expenseChangePercent}% expense change → monthly surplus ₹${"%.2f".format(it.projectedSurplus)}"
                     }
-                    val answer = "Baseline monthly surplus: ₹${"%.2f".format(result.baselineSurplus)}\\n" +
-                        "Surplus after expense change: ₹${"%.2f".format(result.projectedSurplus)}\\n" +
-                        "Monthly difference: ₹${"%.2f".format(result.changeInSurplus)}\\n" +
-                        "Annualized difference: ₹${"%.2f".format(result.annualizedChange)}\\n" +
-                        "Projected surplus rate: ${"%.1f".format(result.projectedSurplusRatePercent)}% of income\\n\\n" +
-                        "Comparison scenarios:\\n${comparisonText}\\n\\n" +
+                    val answer = "Baseline monthly surplus: ₹${"%.2f".format(result.baselineSurplus)}\n" +
+                        "Surplus after expense change: ₹${"%.2f".format(result.projectedSurplus)}\n" +
+                        "Monthly difference: ₹${"%.2f".format(result.changeInSurplus)}\n" +
+                        "Annualized difference: ₹${"%.2f".format(result.annualizedChange)}\n" +
+                        "Projected surplus rate: ${"%.1f".format(result.projectedSurplusRatePercent)}% of income\n\n" +
+                        "Comparison scenarios:\n${comparisonText}\n\n" +
                         "Assumption: income stays unchanged and only expenses change by the percentage entered. " +
-                        "This is a transparent what-if calculation, not a forecast or recommendation.\\n\\n${question.text}"
+                        "This is a transparent what-if calculation, not a forecast or recommendation.\n\n${question.text}"
                     showText("Digital Twin — scenario result", answer)
                 }
                 SafetyCenter.record(this, "DIGITAL_TWIN_BUDGET_SCENARIO")
