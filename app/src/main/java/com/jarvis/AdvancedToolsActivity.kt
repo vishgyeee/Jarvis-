@@ -321,7 +321,7 @@ class AdvancedToolsActivity : Activity() {
                     }
                     else -> AlertDialog.Builder(this).setMessage("Delete all saved long-term memories?")
                         .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Delete") { _, _ -> LongTermMemory.clear(this); Toast.makeText(this, "Memory cleared", Toast.LENGTH_SHORT).show(); memoryMenu() }.show()
+                        .setPositiveButton("Delete") { _, _ -> LongTermMemory.clear(this); Toast.makeText(this, "Memory cleared", Toast.LENGTH_SHORT).show(); memoryMenu() }.showJarvis3D()
                 }
             }.setNegativeButton("Close", null).showJarvis3D()
     }
@@ -876,7 +876,7 @@ class AdvancedToolsActivity : Activity() {
                         } else {
                             AlertDialog.Builder(this).setMessage("Delete this encrypted document?")
                                 .setNegativeButton("Cancel", null)
-                                .setPositiveButton("Delete") { _, _ -> DocumentVault.delete(this, entry.id); Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show() }.show()
+                                .setPositiveButton("Delete") { _, _ -> DocumentVault.delete(this, entry.id); Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show() }.showJarvis3D()
                         }
                     }.showJarvis3D()
             }.setNegativeButton("Close", null).showJarvis3D()
