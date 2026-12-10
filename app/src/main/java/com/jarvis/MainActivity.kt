@@ -185,6 +185,32 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         root.addView(title)
+
+        val chatInput = EditText(this).apply {
+            hint = "Yahan apna sawaal likho..."
+            setHintTextColor(Color.GRAY)
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+                InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            maxLines = 3
+            setPadding(18, 14, 18, 14)
+        }
+        val sendTextButton = Button(this).apply {
+            text = "Sawaal bhejo"
+            setOnClickListener {
+                val question = chatInput.text.toString().trim()
+                if (question.isEmpty()) {
+                    statusView.text = "Boss, pehle apna sawaal likho."
+                } else {
+                    chatInput.setText("")
+                    statusView.text = "Aap: $question"
+                    askAI(question)
+                }
+            }
+        }
+        root.addView(chatInput)
+        root.addView(sendTextButton)
         root.addView(scroll, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         val languageButton = Button(this).apply {
