@@ -404,6 +404,15 @@ class AdvancedFeatureEngineTest {
         assertTrue(AdvancedFeatureEngine.planTask("   ").isEmpty())
     }
 
+    @Test fun autonomousAgentGuardStopsOnCancelKillSwitchAndStaleRun() {
+        val guard = AdvancedFeatureEngine.AgentRunGuard(7L)
+        assertTrue(guard.canContinue(7L, false))
+        assertFalse(guard.canContinue(7L, true))
+        assertFalse(guard.canContinue(8L, false))
+        guard.cancel()
+        assertFalse(guard.canContinue(7L, false))
+    }
+
     @Test fun autonomousAgentNeverRunsApprovalRequiredOrUnknownSteps() {
         val forged = listOf(
             AdvancedFeatureEngine.PlanStep("forged safe label", false, "SEND_MESSAGE"),
