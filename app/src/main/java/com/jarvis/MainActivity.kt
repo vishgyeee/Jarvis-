@@ -426,6 +426,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 child.setPadding(dp(14), dp(12), dp(14), dp(12))
             }
         }
+        Jarvis3DStyle.apply(settingsPanel)
         val settingsButton = Button(this).apply {
             text = "⚙  SETTINGS"
             setOnClickListener {
