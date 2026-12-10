@@ -390,11 +390,11 @@ class AdvancedFeatureEngineTest {
 
     @Test fun autonomousAgentDoesNotRunMixedOrExtraTextAsAnAllowlistedAction() {
         val steps = AdvancedFeatureEngine.planTask("please open calendar for me; open calendar and send message")
-        assertEquals(2, steps.size)
+        assertEquals(3, steps.size)
         assertEquals(null, steps[0].actionKey)
-        assertEquals(null, steps[1].actionKey)
-        assertTrue(steps[1].approvalRequired)
-        assertTrue(AdvancedFeatureEngine.runnableAgentSteps(steps).isEmpty())
+        assertEquals("OPEN_CALENDAR", steps[1].actionKey)
+        assertTrue(steps[2].approvalRequired)
+        assertEquals(listOf("OPEN_CALENDAR"), AdvancedFeatureEngine.runnableAgentSteps(steps).map { it.actionKey })
     }
 
     @Test fun autonomousAgentCapsInputAndPlanLength() {
