@@ -89,6 +89,7 @@ class AdvancedToolsActivity : Activity() {
         addButton(content, "Close") { finish() }
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        Jarvis3DStyle.apply(root)
         setContentView(root)
     }
 
@@ -246,7 +247,11 @@ class AdvancedToolsActivity : Activity() {
     }
 
     private fun addButton(parent: LinearLayout, label: String, action: () -> Unit) {
-        parent.addView(Button(this).apply { text = label; setOnClickListener { action() } })
+        parent.addView(Button(this).apply {
+            text = label
+            setOnClickListener { action() }
+            Jarvis3DStyle.styleButton(this)
+        })
     }
 
     private fun showText(title: String, message: String) {
