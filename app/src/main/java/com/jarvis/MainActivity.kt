@@ -7,6 +7,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.graphics.RectF
+import android.graphics.drawable.GradientDrawable
+import android.view.View
+import android.animation.ValueAnimator
+import android.view.animation.LinearInterpolator
 import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
@@ -99,8 +108,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#050A14"))
-            setPadding(40, 60, 40, 40)
+            setBackgroundColor(Color.parseColor("#040914"))
+            setPadding(22, 28, 22, 28)
         }
 
         val title = TextView(this).apply {
@@ -186,6 +195,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         root.addView(title)
 
+        val hero = JarvisCoreView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(228)
+            ).apply { topMargin = dp(10); bottomMargin = dp(8) }
+        }
+        root.addView(hero)
+        val tagline = TextView(this).apply {
+            text = "PERSONAL AI  •  ALWAYS READY"
+            textSize = 10f
+            letterSpacing = 0.22f
+            setTextColor(Color.parseColor("#55DFFF"))
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(14))
+        }
+        root.addView(tagline)
+
         val chatInput = EditText(this).apply {
             hint = "Yahan apna sawaal likho..."
             setHintTextColor(Color.GRAY)
@@ -194,7 +219,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
                 InputType.TYPE_TEXT_FLAG_MULTI_LINE
             maxLines = 3
-            setPadding(18, 14, 18, 14)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#101D31"))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.parseColor("#236A8B"))
+            }
         }
         val sendTextButton = Button(this).apply {
             text = "Sawaal bhejo"
@@ -377,13 +407,42 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(saveButton)
         root.addView(micButton)
         root.addView(listeningButton)
-        setContentView(root)
+
+        for (i in 0 until root.childCount) {
+            val child = root.getChildAt(i)
+            if (child is Button) {
+                child.isAllCaps = false
+                child.textSize = 14f
+                child.setTextColor(Color.parseColor("#E8F8FF"))
+                child.background = GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.parseColor("#15334B"), Color.parseColor("#102238"))
+                ).apply {
+                    cornerRadius = dp(15).toFloat()
+                    setStroke(dp(1), Color.parseColor("#287FA0"))
+                }
+                child.elevation = dp(5).toFloat()
+                child.setPadding(dp(14), dp(12), dp(14), dp(12))
+                (child.layoutParams as? LinearLayout.LayoutParams)?.let {
+                    it.topMargin = dp(5); it.bottomMargin = dp(5)
+                    child.layoutParams = it
+                }
+            }
+        }
+        val page = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(Color.parseColor("#040914"))
+            addView(root)
+        }
+        setContentView(page)
 
         engine = CommandEngine(this, tts) { reply ->
             statusView.text = statusView.text.toString() + "\n\nJarvis: " + reply
         }
     }
 
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun showRoutineManager() {
         val routines = readCustomRoutines()
@@ -858,4 +917,72 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         tts?.shutdown()
         super.onDestroy()
     }
+
+/** Animated sci-fi core drawn locally without network images or extra permissions. */
+private class JarvisCoreView(context: Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var rotation = 0f
+    init {
+        ValueAnimator.ofFloat(0f, 360f).apply {
+            duration = 18000L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                rotation = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+        contentDescription = "Animated glowing Jarvis AI core"
+    }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height / 2f
+        val radius = minOf(width * 0.30f, height * 0.43f)
+        paint.style = Paint.Style.FILL
+        paint.shader = RadialGradient(cx, cy, radius * 1.8f,
+            intArrayOf(0x4430DFFF, 0x182080B8, 0x00040914.toInt()),
+            null, Shader.TileMode.CLAMP)
+        canvas.drawCircle(cx, cy, radius * 1.8f, paint)
+        paint.shader = null
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2.2f
+        paint.color = Color.parseColor("#35DFFF")
+        canvas.save()
+        canvas.rotate(rotation, cx, cy)
+        canvas.drawOval(RectF(cx - radius * 1.48f, cy - radius * .48f,
+            cx + radius * 1.48f, cy + radius * .48f), paint)
+        paint.strokeWidth = 1.4f
+        paint.color = Color.parseColor("#2489C9")
+        canvas.drawOval(RectF(cx - radius * 1.25f, cy - radius * .72f,
+            cx + radius * 1.25f, cy + radius * .72f), paint)
+        canvas.restore()
+        paint.style = Paint.Style.FILL
+        paint.shader = RadialGradient(cx - radius * .28f, cy - radius * .34f, radius * 1.35f,
+            intArrayOf(Color.WHITE, Color.parseColor("#4CEBFF"),
+                Color.parseColor("#0878B8"), Color.parseColor("#07182D")),
+            floatArrayOf(0f, .18f, .58f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawCircle(cx, cy, radius, paint)
+        paint.shader = null
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f
+        paint.color = Color.parseColor("#9AF5FF")
+        canvas.drawCircle(cx, cy, radius * 1.08f, paint)
+        paint.strokeWidth = 1f
+        paint.color = Color.parseColor("#287FA0")
+        canvas.drawCircle(cx, cy, radius * 1.22f, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.WHITE
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = radius * .34f
+        paint.typeface = android.graphics.Typeface.create("sans-serif-light",
+            android.graphics.Typeface.NORMAL)
+        canvas.drawText("J", cx, cy + radius * .12f, paint)
+        paint.textSize = 10f * resources.displayMetrics.density
+        paint.color = Color.parseColor("#83EFFF")
+        canvas.drawText("AI CORE ONLINE", cx, cy + radius * 1.62f, paint)
+    }
+}
+
 }
