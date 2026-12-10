@@ -25,6 +25,8 @@ class AdvancedToolsActivity : Activity() {
     private val agentHandler = Handler(Looper.getMainLooper())
     private var agentRunToken = 0
     private var activeAgentGuard: AdvancedFeatureEngine.AgentRunGuard? = null
+    private var waitingForAgentReturn = false
+    private var pendingAgentContinuation: (() -> Unit)? = null
     private val pickDocument = 71
     private val requestVoiceRoutine = 72
 
@@ -88,6 +90,19 @@ class AdvancedToolsActivity : Activity() {
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (waitingForAgentReturn) {
+            waitingForAgentReturn = false
+            val continuation = pendingAgentContinuation
+            pendingAgentContinuation = null
+            if (continuation != null) {
+                // Give the user time to see the running dialog and press Stop before another app opens.
+                agentHandler.postDelayed({ continuation.invoke() }, 1800L)
+            }
+        }
     }
 
     private fun privacyCenter() {
@@ -389,20 +404,20 @@ class AdvancedToolsActivity : Activity() {
                 return@prompt
             }
             val safeSteps = AdvancedFeatureEngine.runnableAgentSteps(steps)
-            val blockedSteps = steps.filter { it.approvalRequired || it.actionKey == null }
+            val skippedCount = steps.size - safeSteps.size
             val details = steps.joinToString("\n") { step ->
                 step.title + when {
+                    safeSteps.contains(step) -> " [SAFE — WILL RUN]"
                     step.approvalRequired -> " [BLOCKED — APPROVAL REQUIRED]"
-                    step.actionKey != null -> " [SAFE ALLOWLIST ACTION]"
                     else -> " [UNSUPPORTED — SKIPPED]"
                 }
-            } + "\n\nJarvis sirf supported, reversible app-opening steps chalata hai. Messages, calls, payments, delete/share, publishing, GitHub merge aur unknown actions execute nahi honge."
+            } + "\n\nSupported actions: open Calendar, Settings, and Clock. Jarvis opens one app at a time; return to Jarvis before the next step. Sensitive and unknown actions are never run."
             AlertDialog.Builder(this)
                 .setTitle("Review agent plan")
                 .setMessage(details)
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton(if (safeSteps.isEmpty()) "Close" else "Run safe steps") { _, _ ->
-                    if (safeSteps.isNotEmpty()) executeAgentSteps(safeSteps, blockedSteps.size)
+                    if (safeSteps.isNotEmpty()) executeAgentSteps(safeSteps, skippedCount)
                 }
                 .show()
             SafetyCenter.record(this, "AGENT_PLAN_PREVIEW")
@@ -430,6 +445,9 @@ class AdvancedToolsActivity : Activity() {
                 guard.cancel()
                 agentRunToken++
                 agentHandler.removeCallbacksAndMessages(null)
+                waitingForAgentReturn = false
+                pendingAgentContinuation = null
+                activeAgentGuard = null
                 SafetyCenter.record(this, "AGENT_RUN_CANCELLED_BY_USER")
                 dialog.dismiss()
                 showText("Agent cancelled", "$completed safe step(s) complete hue. Baaki steps rok diye.")
@@ -440,6 +458,9 @@ class AdvancedToolsActivity : Activity() {
                 guard.cancel()
                 agentRunToken++
                 agentHandler.removeCallbacksAndMessages(null)
+                waitingForAgentReturn = false
+                pendingAgentContinuation = null
+                activeAgentGuard = null
                 SafetyCenter.record(this, "AGENT_RUN_CANCELLED")
             }
         }
@@ -447,16 +468,27 @@ class AdvancedToolsActivity : Activity() {
 
         fun runNext() {
             if (!dialog.isShowing) return
-            if (!guard.canContinue(agentRunToken.toLong(), SafetyCenter.isKillSwitchActive(this))) {
+            val killSwitchActive = SafetyCenter.isKillSwitchActive(this)
+            if (!guard.canContinue(agentRunToken.toLong(), killSwitchActive)) {
                 guard.cancel()
                 agentRunToken++
-                SafetyCenter.record(this, "AGENT_RUN_STOPPED_BY_KILL_SWITCH")
+                waitingForAgentReturn = false
+                pendingAgentContinuation = null
+                activeAgentGuard = null
+                SafetyCenter.record(this, if (killSwitchActive) "AGENT_RUN_STOPPED_BY_KILL_SWITCH" else "AGENT_RUN_STOPPED_STALE")
                 dialog.dismiss()
-                showText("Agent stopped", "$completed safe step(s) complete hue. Kill Switch active ho gaya.")
+                showText("Agent stopped", if (killSwitchActive) {
+                    "$completed safe step(s) complete hue. Kill Switch active ho gaya."
+                } else {
+                    "$completed safe step(s) complete hue. Run cancel ya replace ho gaya."
+                })
                 return
             }
             if (index >= steps.size) {
                 SafetyCenter.record(this, "AGENT_SAFE_TASK_COMPLETED")
+                activeAgentGuard = null
+                waitingForAgentReturn = false
+                pendingAgentContinuation = null
                 dialog.dismiss()
                 showText("Agent complete", "$completed safe step(s) complete hue. $skipped sensitive/unsupported step(s) execute nahi kiye gaye.")
                 return
@@ -472,16 +504,23 @@ class AdvancedToolsActivity : Activity() {
                 if (intent == null || step.approvalRequired ||
                     SafetyCenter.requiresApproval(step.actionKey.orEmpty())) {
                     SafetyCenter.record(this, "AGENT_STEP_BLOCKED_POLICY")
+                    progress.text = "Blocked an action by policy. Moving to the next safe step..."
+                    agentHandler.postDelayed({ runNext() }, 650L)
                 } else {
+                    waitingForAgentReturn = true
                     startActivity(intent)
                     completed++
                     SafetyCenter.record(this, "AGENT_SAFE_ACTION_${step.actionKey}")
+                    progress.text = "Opened ${step.title}. Return to Jarvis to continue; tap Stop to cancel."
+                    pendingAgentContinuation = { runNext() }
                 }
             } catch (_: Exception) {
+                waitingForAgentReturn = false
+                pendingAgentContinuation = null
                 SafetyCenter.record(this, "AGENT_SAFE_ACTION_FAILED")
+                progress.text = "Could not open ${step.title}. Skipping to the next step..."
+                agentHandler.postDelayed({ runNext() }, 650L)
             }
-            progress.text = "Progress: $completed / ${steps.size} safe steps"
-            agentHandler.postDelayed({ runNext() }, 650L)
         }
         SafetyCenter.record(this, "AGENT_SAFE_TASK_STARTED")
         agentHandler.post { runNext() }
@@ -490,6 +529,8 @@ class AdvancedToolsActivity : Activity() {
     override fun onDestroy() {
         activeAgentGuard?.cancel()
         activeAgentGuard = null
+        waitingForAgentReturn = false
+        pendingAgentContinuation = null
         agentRunToken++
         agentHandler.removeCallbacksAndMessages(null)
         super.onDestroy()
