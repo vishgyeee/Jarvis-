@@ -74,9 +74,7 @@ class AdvancedToolsActivity : Activity() {
         addButton(content, "Hinglish Voice status") {
             showText("Voice", "Hindi/English selection and speech interruption are available. True streaming Hinglish recognition and a low-power wake-word model are not implemented yet.")
         }
-        addButton(content, "Safety Approval Gate status") {
-            showText("Safety gate", "Sensitive actions are classified as requiring approval. Actions without a complete exact-action confirmation UI remain blocked; no silent send, publish, merge, trade or access-control action.")
-        }
+        addButton(content, "Safety Approval Gate: review protected actions") { safetyApprovalGate() }
         addButton(content, "Emergency Kill Switch: ON / OFF") { killSwitchMenu() }
         addButton(content, "View Activity Log") {
             showText("Activity log", SafetyCenter.activityLog(this).ifEmpty { listOf("No events yet") }.joinToString("\n"))
@@ -302,6 +300,19 @@ class AdvancedToolsActivity : Activity() {
                 }
             }.setNegativeButton("Close", null).show()
     }
+    private fun safetyApprovalGate() {
+        val message = "Jarvis uses a deny-by-default gate for sensitive actions.\\n\\n" +
+            "Approval required: messages, SMS/WhatsApp/email, calls, delete/share/upload, permissions, purchases/payments/transfers, trades, door/vehicle control, GitHub merge/publish, shell execution and screen taps.\\n\\n" +
+            "The supported exact-action confirmation currently applies to a visible screen-label tap: Jarvis previews the screen, shows the exact label, asks for confirmation, then uses a short-lived one-time approval. Voice-triggered taps stay blocked.\\n\\n" +
+            "Other sensitive actions are not silently executed; where a dedicated confirmation flow is not implemented, they remain blocked or open only a draft."
+        AlertDialog.Builder(this).setTitle("Safety Approval Gate")
+            .setMessage(message)
+            .setNegativeButton("Close", null)
+            .setPositiveButton("Review exact screen action") { _, _ -> screenControls() }
+            .show()
+        SafetyCenter.record(this, "SAFETY_GATE_STATUS_VIEWED")
+    }
+
     private fun digitalTwin() {
         val prefs = EncryptedSharedPreferences.create(
             this, "jarvis_secure",
@@ -343,12 +354,23 @@ class AdvancedToolsActivity : Activity() {
                 if (result == null) {
                     showText("Scenario not calculated", "Valid numbers are required. Expense change must be between -100% and 500%.")
                 } else {
-                    val answer = "Baseline monthly surplus: ₹${"%.2f".format(result.baselineSurplus)}\n" +
-                        "Surplus after expense change: ₹${"%.2f".format(result.projectedSurplus)}\n" +
-                        "Difference: ₹${"%.2f".format(result.changeInSurplus)}\n\n" +
-                        "Assumption: income stays unchanged and expenses change by the percentage entered. " +
-                        "This is a what-if calculation, not a forecast.\n\n${question.text}"
-                    showText("What-if result", answer)
+                    val comparisons = AdvancedFeatureEngine.compareBudgetScenarios(
+                        income.text.toString().toDoubleOrNull() ?: Double.NaN,
+                        expense.text.toString().toDoubleOrNull() ?: Double.NaN,
+                        listOf(-10.0, 0.0, change.text.toString().toDoubleOrNull() ?: Double.NaN, 10.0)
+                    )
+                    val comparisonText = comparisons.joinToString("\\n") {
+                        "${it.expenseChangePercent}% expense change → monthly surplus ₹${"%.2f".format(it.projectedSurplus)}"
+                    }
+                    val answer = "Baseline monthly surplus: ₹${"%.2f".format(result.baselineSurplus)}\\n" +
+                        "Surplus after expense change: ₹${"%.2f".format(result.projectedSurplus)}\\n" +
+                        "Monthly difference: ₹${"%.2f".format(result.changeInSurplus)}\\n" +
+                        "Annualized difference: ₹${"%.2f".format(result.annualizedChange)}\\n" +
+                        "Projected surplus rate: ${"%.1f".format(result.projectedSurplusRatePercent)}% of income\\n\\n" +
+                        "Comparison scenarios:\\n${comparisonText}\\n\\n" +
+                        "Assumption: income stays unchanged and only expenses change by the percentage entered. " +
+                        "This is a transparent what-if calculation, not a forecast or recommendation.\\n\\n${question.text}"
+                    showText("Digital Twin — scenario result", answer)
                 }
                 SafetyCenter.record(this, "DIGITAL_TWIN_BUDGET_SCENARIO")
             }.show()
