@@ -7,6 +7,16 @@ package com.jarvis
 object AdvancedFeatureEngine {
     data class PlanStep(val title: String, val approvalRequired: Boolean, val actionKey: String? = null)
 
+    /** Small, testable guard for cancellation, stale runs, and the emergency stop. */
+    class AgentRunGuard(private val runId: Long) {
+        @Volatile private var cancelled = false
+
+        fun cancel() { cancelled = true }
+
+        fun canContinue(activeRunId: Long, killSwitchActive: Boolean): Boolean =
+            !cancelled && runId == activeRunId && !killSwitchActive
+    }
+
     private val sensitiveWords = setOf(
         "send", "message", "email", "call", "delete", "remove", "purchase",
         "buy", "pay", "transfer", "trade", "unlock", "door", "vehicle",
