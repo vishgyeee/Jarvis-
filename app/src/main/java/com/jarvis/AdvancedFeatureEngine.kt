@@ -51,7 +51,7 @@ object AdvancedFeatureEngine {
         val clean = task.trim().take(1200).replace(Regex("\\s+"), " ")
         if (clean.isEmpty()) return emptyList()
         val parts = clean.split(
-            Regex("\\s*(?:;|,|\\b(?:and then|then|and|phir|aur phir|aur)\\b|और)\\s*", RegexOption.IGNORE_CASE)
+            Regex("\\s*(?:;|,|\\b(?:and then|then|and|phir|aur phir|aur)\\b|और|फिर)\\s*", RegexOption.IGNORE_CASE)
         ).map { it.trim() }.filter { it.isNotEmpty() }.take(8)
         return parts.mapIndexed { index, part ->
             PlanStep("Step ${index + 1}: ${part.take(180)}", needsApproval(part), supportedReversibleAction(part))
