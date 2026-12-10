@@ -389,13 +389,13 @@ class AdvancedToolsActivity : Activity() {
             }
             val safeSteps = AdvancedFeatureEngine.runnableAgentSteps(steps)
             val blockedSteps = steps.filter { it.approvalRequired || it.actionKey == null }
-            val details = steps.joinToString("\\n") { step ->
+            val details = steps.joinToString("\n") { step ->
                 step.title + when {
                     step.approvalRequired -> " [BLOCKED — APPROVAL REQUIRED]"
                     step.actionKey != null -> " [SAFE ALLOWLIST ACTION]"
                     else -> " [UNSUPPORTED — SKIPPED]"
                 }
-            } + "\\n\\nJarvis sirf supported, reversible app-opening steps chalata hai. Messages, calls, payments, delete/share, publishing, GitHub merge aur unknown actions execute nahi honge."
+            } + "\n\nJarvis sirf supported, reversible app-opening steps chalata hai. Messages, calls, payments, delete/share, publishing, GitHub merge aur unknown actions execute nahi honge."
             AlertDialog.Builder(this)
                 .setTitle("Review agent plan")
                 .setMessage(details)
