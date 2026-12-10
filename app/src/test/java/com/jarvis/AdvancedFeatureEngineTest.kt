@@ -377,4 +377,41 @@ class AdvancedFeatureEngineTest {
         }
     }
 
+
+    @Test fun autonomousAgentSplitsCommonEnglishAndHindiConnectors() {
+        val english = AdvancedFeatureEngine.planTask("open calendar and open settings then open clock")
+        assertEquals(3, english.size)
+        assertEquals(listOf("OPEN_CALENDAR", "OPEN_SETTINGS", "OPEN_CLOCK"), english.map { it.actionKey })
+
+        val hindi = AdvancedFeatureEngine.planTask("calendar kholo aur settings kholo फिर alarm kholo")
+        assertEquals(3, hindi.size)
+        assertEquals(listOf("OPEN_CALENDAR", "OPEN_SETTINGS", "OPEN_CLOCK"), hindi.map { it.actionKey })
+    }
+
+    @Test fun autonomousAgentDoesNotRunMixedOrExtraTextAsAnAllowlistedAction() {
+        val steps = AdvancedFeatureEngine.planTask("please open calendar for me; open calendar and send message")
+        assertEquals(2, steps.size)
+        assertEquals(null, steps[0].actionKey)
+        assertEquals(null, steps[1].actionKey)
+        assertTrue(steps[1].approvalRequired)
+        assertTrue(AdvancedFeatureEngine.runnableAgentSteps(steps).isEmpty())
+    }
+
+    @Test fun autonomousAgentCapsInputAndPlanLength() {
+        val steps = AdvancedFeatureEngine.planTask("open calendar; " + "open settings; ".repeat(100))
+        assertTrue(steps.size <= 8)
+        assertTrue(steps.all { it.title.length <= 190 })
+        assertTrue(AdvancedFeatureEngine.planTask("   ").isEmpty())
+    }
+
+    @Test fun autonomousAgentNeverRunsApprovalRequiredOrUnknownSteps() {
+        val forged = listOf(
+            AdvancedFeatureEngine.PlanStep("forged safe label", false, "SEND_MESSAGE"),
+            AdvancedFeatureEngine.PlanStep("unknown", false, "OPEN_CONTACTS"),
+            AdvancedFeatureEngine.PlanStep("approval", true, "OPEN_CALENDAR"),
+            AdvancedFeatureEngine.PlanStep("valid", false, "OPEN_CLOCK")
+        )
+        assertEquals(listOf("OPEN_CLOCK"), AdvancedFeatureEngine.runnableAgentSteps(forged).map { it.actionKey })
+    }
+
 }
