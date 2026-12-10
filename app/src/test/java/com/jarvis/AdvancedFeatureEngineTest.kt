@@ -324,4 +324,38 @@ class AdvancedFeatureEngineTest {
         assertTrue(PromptInjectionShield.assess(payload).suspicious)
     }
 
+    @Test fun digitalTwinIncludesAnnualizedDeltaAndSurplusRate() {
+        val result = AdvancedFeatureEngine.simulateBudget(40000.0, 20000.0, 10.0)
+            ?: throw AssertionError("Expected valid scenario")
+        assertEquals(18000.0, result.projectedSurplus, 0.001)
+        assertEquals(-24000.0, result.annualizedChange, 0.001)
+        assertEquals(45.0, result.projectedSurplusRatePercent, 0.001)
+        assertEquals(22000.0, result.projectedExpense, 0.001)
+    }
+
+    @Test fun digitalTwinComparisonSkipsInvalidScenariosAndDeduplicates() {
+        val rows = AdvancedFeatureEngine.compareBudgetScenarios(30000.0, 10000.0,
+            listOf(-10.0, 0.0, 10.0, 10.0, 501.0, Double.NaN))
+        assertEquals(3, rows.size)
+        assertEquals(listOf(-10.0, 0.0, 10.0), rows.map { it.expenseChangePercent })
+        assertEquals(21000.0, rows.first().projectedSurplus, 0.001)
+    }
+
+    @Test fun zeroIncomeDigitalTwinAvoidsDivisionByZero() {
+        val result = AdvancedFeatureEngine.simulateBudget(0.0, 0.0, 0.0)
+            ?: throw AssertionError("Expected valid zero scenario")
+        assertEquals(0.0, result.projectedSurplusRatePercent, 0.001)
+    }
+
+    @Test fun safetyGateRequiresApprovalForExpandedConsequentialActions() {
+        listOf("send_email:recipient", "share_location:live", "delete_account",
+            "github_merge:pull-13", "publish_release:v1", "unlock_door:front",
+            "accessibility_tap:settings").forEach {
+            assertTrue("Expected approval for $it", SafetyCenter.requiresApproval(it))
+        }
+        listOf("open_calendar", "show_weather", "read_screen").forEach {
+            assertFalse("Unexpected approval for $it", SafetyCenter.requiresApproval(it))
+        }
+    }
+
 }
