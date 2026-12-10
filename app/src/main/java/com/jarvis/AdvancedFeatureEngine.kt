@@ -52,10 +52,14 @@ object AdvancedFeatureEngine {
     data class BudgetScenario(
         val baselineSurplus: Double,
         val projectedSurplus: Double,
-        val changeInSurplus: Double
+        val changeInSurplus: Double,
+        val expenseChangePercent: Double,
+        val projectedExpense: Double,
+        val annualizedChange: Double,
+        val projectedSurplusRatePercent: Double
     )
 
-    /** A transparent arithmetic worksheet, not a forecast or financial recommendation. */
+    /** Transparent arithmetic only; it is not a forecast or financial recommendation. */
     fun simulateBudget(monthlyIncome: Double, monthlyExpense: Double, expenseChangePercent: Double): BudgetScenario? {
         if (!monthlyIncome.isFinite() || !monthlyExpense.isFinite() ||
             !expenseChangePercent.isFinite() || monthlyIncome < 0.0 || monthlyExpense < 0.0 ||
@@ -63,8 +67,15 @@ object AdvancedFeatureEngine {
         val baseline = monthlyIncome - monthlyExpense
         val projectedExpense = monthlyExpense * (1.0 + expenseChangePercent / 100.0)
         val projected = monthlyIncome - projectedExpense
-        return BudgetScenario(baseline, projected, projected - baseline)
+        val surplusRate = if (monthlyIncome == 0.0) 0.0 else projected / monthlyIncome * 100.0
+        return BudgetScenario(baseline, projected, projected - baseline, expenseChangePercent,
+            projectedExpense, (projected - baseline) * 12.0, surplusRate)
     }
+
+    /** Returns valid comparison rows in input order; invalid percentages are ignored. */
+    fun compareBudgetScenarios(monthlyIncome: Double, monthlyExpense: Double,
+        expenseChangesPercent: List<Double>): List<BudgetScenario> =
+        expenseChangesPercent.distinct().mapNotNull { simulateBudget(monthlyIncome, monthlyExpense, it) }
 
     data class RoutineDraft(val alarm: Boolean, val news: Boolean, val calendar: Boolean) {
         fun hasSteps(): Boolean = alarm || news || calendar
