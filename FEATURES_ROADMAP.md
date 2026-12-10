@@ -52,7 +52,7 @@ This file records the requested product scope. It is a roadmap, not a claim that
 - Network/battery-aware operation and graceful recovery from errors.
 - Automated debug build and CI checks; test on a real Android device before release.
 
-## 9. Advanced features requested on 2026-12-08
+## 9. Unified Jarvis feature set — 20 requested capabilities included in the main roadmap
 
 The full requirements, safety boundaries, phased plan and acceptance checks for these 20 requested features are tracked in [ADVANCED_FEATURES_SPEC.md](ADVANCED_FEATURES_SPEC.md). Initial foundation code for several areas is present on the integration branch, but the 20-feature suite is **not complete or device-verified**. The numbered list is the full target scope:
 1. Autonomous Agent Mode
@@ -126,7 +126,7 @@ The Phase A foundation and reminder reboot-recovery integration are present in c
 ## Current repository baseline (reviewed)
 The existing Android project has a basic activity, a command engine, an accessibility service, a foreground speech service, provider API calls, and a GitHub Actions debug-APK workflow. Several roadmap items are not implemented yet. Do not describe them as completed until code and device tests verify them.
 
-## Advanced 20-feature implementation progress (integration branch)
+## Unified feature implementation progress — 20 requested capabilities
 
 This status is code-level only. No row is considered device-verified until it is tested on the target phone.
 
