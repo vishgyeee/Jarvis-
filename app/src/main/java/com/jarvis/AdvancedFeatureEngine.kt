@@ -38,6 +38,14 @@ object AdvancedFeatureEngine {
         }
     }
 
+    /** Only exact, non-sensitive actions from the reversible allowlist may execute. */
+    fun runnableAgentSteps(steps: List<PlanStep>): List<PlanStep> =
+        steps.filter { step ->
+            !step.approvalRequired &&
+                step.actionKey in setOf("OPEN_CALENDAR", "OPEN_SETTINGS", "OPEN_CLOCK") &&
+                !SafetyCenter.requiresApproval(step.actionKey.orEmpty())
+        }
+
     fun planTask(task: String): List<PlanStep> {
         val clean = task.trim().replace(Regex("\\s+"), " ")
         if (clean.isEmpty()) return emptyList()
