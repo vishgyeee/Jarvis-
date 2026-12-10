@@ -769,8 +769,8 @@ class AdvancedToolsActivity : Activity() {
                         "Quiet hours ON: %02d:%02d se %02d:%02d tak. Is dauran local reminders defer honge."
                             .format(startHour, startMinute, endHour, endMinute))
                 }
-            }, savedEnd / 60, savedEnd % 60, true).showJarvis3D()
-        }, savedStart / 60, savedStart % 60, true).showJarvis3D()
+            }, savedEnd / 60, savedEnd % 60, true).apply { setOnShowListener { Jarvis3DStyle.styleDialog(this) } }.show()
+        }, savedStart / 60, savedStart % 60, true).apply { setOnShowListener { Jarvis3DStyle.styleDialog(this) } }.show()
     }
 
     private fun diagnostics() {
