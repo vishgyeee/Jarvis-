@@ -24,6 +24,7 @@ class AdvancedToolsActivity : Activity() {
     private lateinit var status: TextView
     private val agentHandler = Handler(Looper.getMainLooper())
     private var agentRunToken = 0
+    private var activeAgentGuard: AdvancedFeatureEngine.AgentRunGuard? = null
     private val pickDocument = 71
     private val requestVoiceRoutine = 72
 
@@ -414,6 +415,8 @@ class AdvancedToolsActivity : Activity() {
             return
         }
         val token = ++agentRunToken
+        val guard = AdvancedFeatureEngine.AgentRunGuard(token.toLong())
+        activeAgentGuard = guard
         var index = 0
         var completed = 0
         val progress = TextView(this).apply { text = "Agent shuru ho raha hai..." }
@@ -424,6 +427,7 @@ class AdvancedToolsActivity : Activity() {
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+                guard.cancel()
                 agentRunToken++
                 agentHandler.removeCallbacksAndMessages(null)
                 SafetyCenter.record(this, "AGENT_RUN_CANCELLED_BY_USER")
@@ -433,6 +437,7 @@ class AdvancedToolsActivity : Activity() {
         }
         dialog.setOnCancelListener {
             if (agentRunToken == token) {
+                guard.cancel()
                 agentRunToken++
                 agentHandler.removeCallbacksAndMessages(null)
                 SafetyCenter.record(this, "AGENT_RUN_CANCELLED")
@@ -441,8 +446,9 @@ class AdvancedToolsActivity : Activity() {
         dialog.show()
 
         fun runNext() {
-            if (agentRunToken != token || !dialog.isShowing) return
-            if (SafetyCenter.isKillSwitchActive(this)) {
+            if (!dialog.isShowing) return
+            if (!guard.canContinue(agentRunToken.toLong(), SafetyCenter.isKillSwitchActive(this))) {
+                guard.cancel()
                 agentRunToken++
                 SafetyCenter.record(this, "AGENT_RUN_STOPPED_BY_KILL_SWITCH")
                 dialog.dismiss()
@@ -482,6 +488,8 @@ class AdvancedToolsActivity : Activity() {
     }
 
     override fun onDestroy() {
+        activeAgentGuard?.cancel()
+        activeAgentGuard = null
         agentRunToken++
         agentHandler.removeCallbacksAndMessages(null)
         super.onDestroy()
