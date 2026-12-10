@@ -387,7 +387,7 @@ class AdvancedToolsActivity : Activity() {
                 showText("Autonomous Agent", "Task likho.")
                 return@prompt
             }
-            val safeSteps = steps.filter { !it.approvalRequired && it.actionKey != null }
+            val safeSteps = AdvancedFeatureEngine.runnableAgentSteps(steps)
             val blockedSteps = steps.filter { it.approvalRequired || it.actionKey == null }
             val details = steps.joinToString("\\n") { step ->
                 step.title + when {
