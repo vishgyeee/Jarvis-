@@ -311,7 +311,7 @@ class AdvancedToolsActivity : Activity() {
                             gravity = android.view.Gravity.TOP
                         }
                         AlertDialog.Builder(this).setTitle("Import memories")
-                            .setMessage("Only import text you trust. Duplicate entries are skipped; at most 100 memories are kept.")
+                            .setMessage("Only import text you trust. Duplicate entries are skipped; your selected limit of " + LongTermMemory.retentionLimit(this) + " memories is enforced.")
                             .setView(input)
                             .setNegativeButton("Cancel", null)
                             .setPositiveButton("Import") { _, _ ->
