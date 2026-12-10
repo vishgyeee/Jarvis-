@@ -9,6 +9,7 @@ This file records the requested product scope. It is a roadmap, not a claim that
 - Stop/interruption command (for example, "ruko").
 - Context-aware follow-up commands.
 - Push-to-talk fallback when background listening is unavailable.
+- Hinglish real-time voice, optional voice-print convenience signal, spoken proactive alerts and voice workflow creation.
 
 ## 2. Personal AI brain
 - Conversation context and user-controlled memory/preferences.
@@ -16,6 +17,7 @@ This file records the requested product scope. It is a roadmap, not a claim that
 - Response styles: concise, serious or humorous.
 - Feedback controls and clear handling when the AI provider is unavailable.
 - Configurable AI provider abstraction (Claude, Gemini, OpenRouter or other supported providers).
+- Long-term user-controlled memory, Digital Twin what-if planning, Deep Research, Meeting Copilot and scoped Multi-Agent collaboration.
 
 ## 3. Phone assistance and controls
 - Launch installed apps.
@@ -24,26 +26,31 @@ This file records the requested product scope. It is a roadmap, not a claim that
 - Alarms, timers and reminders through Android-supported intents.
 - Accessibility-based back/home/recents, scrolling, reading visible screen text and tapping explicitly requested visible controls, only after the user enables Accessibility.
 - SMS/WhatsApp assistance with user review before sending.
+- Autonomous Agent Mode for bounded reversible actions; screen understanding and accessibility computer control with approval for consequential actions.
 
 ## 4. Multi-step routines
 - User-defined routines such as "morning setup".
 - Routines may combine alarms, calendar/news shortcuts and other supported actions.
 - Confirm before consequential actions such as sending messages, placing calls or controlling access devices.
+- Voice Workflow Builder, visible agent plans, cancellation and safe recovery.
 
 ## 5. Camera and information tools
 - Camera-based object/text recognition with permission and a clear capture action.
 - News, weather, web research and calculations using suitable online services.
 - Meeting, email, calendar and booking assistance through supported integrations.
+- Scam/phishing checks and an encrypted Personal Document Vault for user-selected documents.
 
 ## 6. Device and smart-home integrations
 - Optional laptop/PC companion integration.
 - Smart-home devices (lights, AC and other compatible devices) through documented, authenticated integrations.
 - Vehicle integrations only through supported manufacturer or platform APIs.
+- Local-first privacy and offline operation with clear disclosure of unavailable online capabilities.
 
 ## 7. Learning and advanced tools
 - Coding/programming learning and assistance.
 - Trading education and market information; no autonomous trading or financial transactions by default.
 - Technical analysis, simulations and forecasts with assumptions and uncertainty clearly stated.
+- GitHub-assisted development with reviewed patches and CI; no automatic merge or publishing.
 
 ## 8. Reliability, privacy and delivery
 - Secure local storage for settings; never commit API keys or secrets.
@@ -51,6 +58,7 @@ This file records the requested product scope. It is a roadmap, not a claim that
 - Offline fallback for basic commands where feasible.
 - Network/battery-aware operation and graceful recovery from errors.
 - Automated debug build and CI checks; test on a real Android device before release.
+- Safety Approval Gate, Prompt-Injection Shield, Activity Log, emergency Kill Switch and user-controlled data export/deletion.
 
 ## Integrated capabilities across the original Jarvis feature areas
 
