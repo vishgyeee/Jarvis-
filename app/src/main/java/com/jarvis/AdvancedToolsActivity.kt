@@ -397,7 +397,7 @@ class AdvancedToolsActivity : Activity() {
     }
 
     private fun taskPlanner() {
-        prompt("Autonomous Agent", "Try: open calendar then send message then open settings") { task ->
+        prompt("Autonomous Agent", "Try: open calendar then open browser then send message") { task ->
             val steps = AdvancedFeatureEngine.planTask(task)
             if (steps.isEmpty()) {
                 showText("Autonomous Agent", "Task likho.")
@@ -411,7 +411,7 @@ class AdvancedToolsActivity : Activity() {
                     step.approvalRequired -> " [BLOCKED — APPROVAL REQUIRED]"
                     else -> " [UNSUPPORTED — SKIPPED]"
                 }
-            } + "\n\nSupported actions: open Calendar, Settings, and Clock. Jarvis opens one app at a time; return to Jarvis before the next step. Sensitive and unknown actions are never run."
+            } + "\n\nSupported actions: open Calendar, Settings, Clock, and the default web browser. Jarvis opens one app at a time; return to Jarvis before the next step. Sensitive and unknown actions are never run."
             AlertDialog.Builder(this)
                 .setTitle("Review agent plan")
                 .setMessage(details)
@@ -498,6 +498,7 @@ class AdvancedToolsActivity : Activity() {
                 "OPEN_CALENDAR" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
                 "OPEN_SETTINGS" -> Intent(android.provider.Settings.ACTION_SETTINGS)
                 "OPEN_CLOCK" -> Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
+                "OPEN_BROWSER" -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com"))
                 else -> null
             }
             try {
