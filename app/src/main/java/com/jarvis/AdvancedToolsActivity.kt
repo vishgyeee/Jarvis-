@@ -73,7 +73,7 @@ class AdvancedToolsActivity : Activity() {
                 .setPositiveButton("Clear") { _, _ ->
                     SafetyCenter.clearActivityLog(this)
                     showText("Activity log", "Local activity log cleared.")
-                }.show()
+                }.showJarvis3D()
         }
         addButton(content, "Proactive Alerts: reminder status") {
             showText("Proactive alerts", "Local voice reminders and reboot recovery are enabled in code. Android battery rules and notification permission affect delivery.")
@@ -145,12 +145,12 @@ class AdvancedToolsActivity : Activity() {
                         .setPositiveButton("I agree") { _, _ ->
                             SafetyCenter.setCloudAiAllowed(this, true)
                             showText("Cloud AI consent", "Cloud AI is ON. You can switch it OFF in Privacy Center.")
-                        }.show()
+                        }.showJarvis3D()
                 } else {
                     SafetyCenter.setCloudAiAllowed(this, false)
                     showText("Cloud AI consent", "Cloud AI is OFF. Online AI requests are blocked by the consent setting.")
                 }
-            }.show()
+            }.showJarvis3D()
     }
 
     private fun startVoiceRoutineDraft() {
@@ -197,7 +197,7 @@ class AdvancedToolsActivity : Activity() {
                     return@setPositiveButton
                 }
                 saveVoiceRoutine(name, draft.alarm, draft.news, draft.calendar)
-            }.show()
+            }.showJarvis3D()
     }
 
     private fun saveVoiceRoutine(name: String, alarm: Boolean, news: Boolean, calendar: Boolean) {
@@ -243,7 +243,7 @@ class AdvancedToolsActivity : Activity() {
                 } else {
                     showText("Emergency stop", "Kill Switch OFF. Jarvis is enabled, but background listening will not start automatically.")
                 }
-            }.show()
+            }.showJarvis3D()
     }
 
     private fun addButton(parent: LinearLayout, label: String, action: () -> Unit) {
@@ -256,14 +256,14 @@ class AdvancedToolsActivity : Activity() {
 
     private fun showText(title: String, message: String) {
         AlertDialog.Builder(this).setTitle(title).setMessage(message)
-            .setPositiveButton("OK", null).show()
+            .setPositiveButton("OK", null).showJarvis3D()
     }
 
     private fun prompt(title: String, hint: String, action: (String) -> Unit) {
         val input = EditText(this).apply { this.hint = hint }
         AlertDialog.Builder(this).setTitle(title).setView(input)
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Continue") { _, _ -> action(input.text.toString()) }.show()
+            .setPositiveButton("Continue") { _, _ -> action(input.text.toString()) }.showJarvis3D()
     }
 
     private fun memoryMenu() {
@@ -288,9 +288,9 @@ class AdvancedToolsActivity : Activity() {
                                     val saved = LongTermMemory.update(this, index, input.text.toString())
                                     Toast.makeText(this, if (saved) "Memory updated" else "Invalid or duplicate memory", Toast.LENGTH_SHORT).show()
                                     memoryMenu()
-                                }.show()
+                                }.showJarvis3D()
                         }
-                        .setPositiveButton("Delete") { _, _ -> LongTermMemory.remove(this, index); memoryMenu() }.show()
+                        .setPositiveButton("Delete") { _, _ -> LongTermMemory.remove(this, index); memoryMenu() }.showJarvis3D()
                     index == facts.size -> prompt("Add memory", "Only add a fact you want saved") {
                         val added = LongTermMemory.add(this, it)
                         Toast.makeText(this, if (added) "Memory saved" else "Empty/already saved", Toast.LENGTH_SHORT).show()
@@ -317,13 +317,13 @@ class AdvancedToolsActivity : Activity() {
                                 val added = LongTermMemory.importText(this, input.text.toString())
                                 Toast.makeText(this, "$added new memory item(s) imported.", Toast.LENGTH_LONG).show()
                                 memoryMenu()
-                            }.show()
+                            }.showJarvis3D()
                     }
                     else -> AlertDialog.Builder(this).setMessage("Delete all saved long-term memories?")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Delete") { _, _ -> LongTermMemory.clear(this); Toast.makeText(this, "Memory cleared", Toast.LENGTH_SHORT).show(); memoryMenu() }.show()
                 }
-            }.setNegativeButton("Close", null).show()
+            }.setNegativeButton("Close", null).showJarvis3D()
     }
     private fun safetyApprovalGate() {
         val message = "Jarvis uses a deny-by-default gate for sensitive actions.\n\n" +
@@ -334,7 +334,7 @@ class AdvancedToolsActivity : Activity() {
             .setMessage(message)
             .setNegativeButton("Close", null)
             .setPositiveButton("Review exact screen action") { _, _ -> screenControls() }
-            .show()
+            .showJarvis3D()
         SafetyCenter.record(this, "SAFETY_GATE_STATUS_VIEWED")
     }
 
@@ -398,7 +398,7 @@ class AdvancedToolsActivity : Activity() {
                     showText("Digital Twin — scenario result", answer)
                 }
                 SafetyCenter.record(this, "DIGITAL_TWIN_BUDGET_SCENARIO")
-            }.show()
+            }.showJarvis3D()
     }
 
     private fun taskPlanner() {
@@ -424,7 +424,7 @@ class AdvancedToolsActivity : Activity() {
                 .setPositiveButton(if (safeSteps.isEmpty()) "Close" else "Run safe steps") { _, _ ->
                     if (safeSteps.isNotEmpty()) executeAgentSteps(safeSteps, skippedCount)
                 }
-                .show()
+                .showJarvis3D()
             SafetyCenter.record(this, "AGENT_PLAN_PREVIEW")
         }
     }
@@ -469,6 +469,7 @@ class AdvancedToolsActivity : Activity() {
                 SafetyCenter.record(this, "AGENT_RUN_CANCELLED")
             }
         }
+        dialog.setOnShowListener { Jarvis3DStyle.styleDialog(dialog) }
         dialog.show()
 
         fun runNext() {
@@ -603,7 +604,7 @@ class AdvancedToolsActivity : Activity() {
                         }
                     }.start()
                 }
-                .show()
+                .showJarvis3D()
         }
     }
 
@@ -653,7 +654,7 @@ class AdvancedToolsActivity : Activity() {
                     setNeutralButton("Generate AI report") { _, _ -> confirmResearchSynthesis(result) }
                 }
             }
-            .show()
+            .showJarvis3D()
         SafetyCenter.record(this, "RESEARCH_RESULTS_SHOWN")
     }
 
@@ -706,7 +707,7 @@ class AdvancedToolsActivity : Activity() {
                     }
                 }.start()
             }
-            .show()
+            .showJarvis3D()
     }
 
     private fun showResearchReport(result: ResearchRepository.Result, report: String) {
@@ -736,7 +737,7 @@ class AdvancedToolsActivity : Activity() {
         }
         val scroll = ScrollView(this).apply { addView(content) }
         AlertDialog.Builder(this).setTitle("Deep Research — AI report")
-            .setView(scroll).setPositiveButton("Done", null).show()
+            .setView(scroll).setPositiveButton("Done", null).showJarvis3D()
         SafetyCenter.record(this, "RESEARCH_AI_REPORT_SHOWN")
     }
 
@@ -750,7 +751,7 @@ class AdvancedToolsActivity : Activity() {
             .setPositiveButton(if (enabled) "Turn off" else "Turn on") { _, _ ->
                 QuietHours.set(this, !enabled, 22 * 60, 7 * 60)
                 showText("Quiet hours", if (enabled) "Quiet hours turned off." else "Quiet hours enabled. Reminder notifications will be deferred during this window.")
-            }.show()
+            }.showJarvis3D()
     }
 
     private fun customizeQuietHours() {
@@ -768,8 +769,8 @@ class AdvancedToolsActivity : Activity() {
                         "Quiet hours ON: %02d:%02d se %02d:%02d tak. Is dauran local reminders defer honge."
                             .format(startHour, startMinute, endHour, endMinute))
                 }
-            }, savedEnd / 60, savedEnd % 60, true).show()
-        }, savedStart / 60, savedStart % 60, true).show()
+            }, savedEnd / 60, savedEnd % 60, true).showJarvis3D()
+        }, savedStart / 60, savedStart % 60, true).showJarvis3D()
     }
 
     private fun diagnostics() {
@@ -820,9 +821,9 @@ class AdvancedToolsActivity : Activity() {
                                 SafetyCenter.record(this, if (ok) "APPROVED_ACCESSIBILITY_TAP" else "ACCESSIBILITY_TAP_TARGET_NOT_FOUND")
                                 showText("Screen action", if (ok) "Approved tap performed on: " + clean else "Label not found; nothing tapped.")
                             }
-                        }.show()
+                        }.showJarvis3D()
                 }
-            }.setNegativeButton("Close", null).show()
+            }.setNegativeButton("Close", null).showJarvis3D()
         SafetyCenter.record(this, "USER_INITIATED_SCREEN_PREVIEW")
     }
     private fun chooseDocument() {
@@ -877,7 +878,7 @@ class AdvancedToolsActivity : Activity() {
                                 .setNegativeButton("Cancel", null)
                                 .setPositiveButton("Delete") { _, _ -> DocumentVault.delete(this, entry.id); Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show() }.show()
                         }
-                    }.show()
-            }.setNegativeButton("Close", null).show()
+                    }.showJarvis3D()
+            }.setNegativeButton("Close", null).showJarvis3D()
     }
 }
