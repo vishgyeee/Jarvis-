@@ -1,5 +1,6 @@
 package com.jarvis
 
+import android.app.AlertDialog
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -79,6 +80,17 @@ object Jarvis3DStyle {
         }
     }
 
+    fun styleDialog(dialog: AlertDialog) {
+        dialog.window?.decorView?.let { apply(it) }
+        listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)
+            .forEach { which -> dialog.getButton(which)?.let { styleButton(it) } }
+        dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
+            setColor(0xFF081A2D.toInt())
+            cornerRadius = 18f * dialog.context.resources.displayMetrics.density
+            setStroke((1.3f * dialog.context.resources.displayMetrics.density).toInt().coerceAtLeast(1), CYAN)
+        })
+    }
+
     private fun styleInput(input: EditText) {
         val density = input.resources.displayMetrics.density
         input.background = GradientDrawable().apply {
@@ -86,7 +98,17 @@ object Jarvis3DStyle {
             cornerRadius = 13f * density
             setStroke((1.2f * density).toInt().coerceAtLeast(1), 0xFF278DB4.toInt())
         }
+        input.setTextColor(Color.WHITE)
+        input.setHintTextColor(0xFF8CCFE5.toInt())
         input.setPadding((14*density).toInt(), (12*density).toInt(), (14*density).toInt(), (12*density).toInt())
         input.elevation = 3f * density
     }
+}
+
+
+fun AlertDialog.Builder.showJarvis3D(): AlertDialog {
+    val dialog = create()
+    dialog.setOnShowListener { Jarvis3DStyle.styleDialog(dialog) }
+    dialog.show()
+    return dialog
 }
