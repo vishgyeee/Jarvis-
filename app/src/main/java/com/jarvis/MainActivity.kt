@@ -410,9 +410,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         settingsPanel.addView(keyBox)
         settingsPanel.addView(saveButton)
+        for (i in 0 until settingsPanel.childCount) {
+            val child = settingsPanel.getChildAt(i)
+            if (child is Button) {
+                child.isAllCaps = false
+                child.textSize = 14f
+                child.setTextColor(Color.parseColor("#E8F8FF"))
+                child.background = GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.parseColor("#15334B"), Color.parseColor("#102238"))
+                ).apply {
+                    cornerRadius = dp(15).toFloat()
+                    setStroke(dp(1), Color.parseColor("#287FA0"))
+                }
+                child.setPadding(dp(14), dp(12), dp(14), dp(12))
+            }
+        }
         val settingsButton = Button(this).apply {
             text = "⚙  SETTINGS"
             setOnClickListener {
+                (settingsPanel.parent as? ViewGroup)?.removeView(settingsPanel)
                 val settingsScroll = ScrollView(this@MainActivity).apply {
                     addView(settingsPanel)
                 }
