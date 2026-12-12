@@ -272,6 +272,7 @@ class AdvancedToolsActivity : Activity() {
         labels.add("Add a memory")
         labels.add("Export memories to clipboard")
         labels.add("Import memories from text")
+        labels.add("Set memory retention limit (" + LongTermMemory.retentionLimit(this) + " items)")
         labels.add("Clear all memories")
         AlertDialog.Builder(this).setTitle("Encrypted local memory")
             .setItems(labels.toTypedArray()) { _, index ->
@@ -310,7 +311,7 @@ class AdvancedToolsActivity : Activity() {
                             gravity = android.view.Gravity.TOP
                         }
                         AlertDialog.Builder(this).setTitle("Import memories")
-                            .setMessage("Only import text you trust. Duplicate entries are skipped; at most 100 memories are kept.")
+                            .setMessage("Only import text you trust. Duplicate entries are skipped; your selected limit of " + LongTermMemory.retentionLimit(this) + " memories is enforced.")
                             .setView(input)
                             .setNegativeButton("Cancel", null)
                             .setPositiveButton("Import") { _, _ ->
@@ -318,6 +319,21 @@ class AdvancedToolsActivity : Activity() {
                                 Toast.makeText(this, "$added new memory item(s) imported.", Toast.LENGTH_LONG).show()
                                 memoryMenu()
                             }.showJarvis3D()
+                    }
+                    index == facts.size + 3 -> {
+                        val limits = LongTermMemoryPolicy.RETENTION_LIMITS
+                        val current = LongTermMemory.retentionLimit(this)
+                        AlertDialog.Builder(this).setTitle("Memory retention limit")
+                            .setSingleChoiceItems(limits.map { "$it memories" }.toTypedArray(),
+                                limits.indexOf(current).coerceAtLeast(0)) { dialog, selected ->
+                                val saved = LongTermMemory.setRetentionLimit(this, limits[selected])
+                                dialog.dismiss()
+                                Toast.makeText(this,
+                                    if (saved) "Memory limit set to ${limits[selected]}" else "Could not update memory limit",
+                                    Toast.LENGTH_SHORT).show()
+                                memoryMenu()
+                            }
+                            .setNegativeButton("Cancel", null).showJarvis3D()
                     }
                     else -> AlertDialog.Builder(this).setMessage("Delete all saved long-term memories?")
                         .setNegativeButton("Cancel", null)
