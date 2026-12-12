@@ -92,8 +92,12 @@ class AdvancedFeatureEngineTest {
     }
 
     @Test fun longTermMemoryRetentionTrimsAndDeduplicatesLegacyData() {
-        val normalized = LongTermMemoryPolicy.trimToLimit(listOf("old", "same", "SAME", "new"), 2)
-        assertEquals(listOf("same", "new"), normalized)
+        val legacy = listOf("oldest", "same", "SAME") + (1..24).map { "fact $it" }
+        val normalized = LongTermMemoryPolicy.trimToLimit(legacy, 25)
+        assertEquals(25, normalized.size)
+        assertEquals("same", normalized.first())
+        assertEquals("fact 24", normalized.last())
+        assertFalse(normalized.any { it == "oldest" })
     }
 
     @Test fun genericAccessibilityTapAlwaysRequiresApproval() {
