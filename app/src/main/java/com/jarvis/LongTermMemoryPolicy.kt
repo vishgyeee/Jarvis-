@@ -1,12 +1,20 @@
 package com.jarvis
 
-/** Pure policy helpers for user-controlled memory import/export and bounded retention. */
+/** Pure policy helpers for user-controlled memory import/export and configurable retention. */
 object LongTermMemoryPolicy {
     const val MAX_ITEMS = 100
     const val MAX_FACT_LENGTH = 240
+    val RETENTION_LIMITS = listOf(25, 50, 100)
 
     fun cleanFact(fact: String): String =
         fact.replace(Regex("\\s+"), " ").trim().take(MAX_FACT_LENGTH)
+
+    fun normalizeLimit(limit: Int): Int =
+        RETENTION_LIMITS.firstOrNull { it == limit } ?: MAX_ITEMS
+
+    fun trimToLimit(facts: List<String>, limit: Int = MAX_ITEMS): List<String> =
+        facts.map(::cleanFact).filter(String::isNotBlank).distinctBy { it.lowercase() }
+            .takeLast(normalizeLimit(limit))
 
     fun canAdd(existing: List<String>, fact: String): Boolean {
         val clean = cleanFact(fact)
@@ -20,17 +28,17 @@ object LongTermMemoryPolicy {
         return existing.toMutableList().also { it[index] = clean }
     }
 
-    fun importLines(existing: List<String>, text: String): List<String> {
-        val merged = existing.toMutableList()
+    fun importLines(existing: List<String>, text: String, limit: Int = MAX_ITEMS): List<String> {
+        val bounded = trimToLimit(existing, limit).toMutableList()
         text.lineSequence().map(::cleanFact).filter(String::isNotBlank).forEach { fact ->
-            if (canAdd(merged, fact)) {
-                merged.add(fact)
-                while (merged.size > MAX_ITEMS) merged.removeAt(0)
+            if (canAdd(bounded, fact)) {
+                bounded.add(fact)
+                while (bounded.size > normalizeLimit(limit)) bounded.removeAt(0)
             }
         }
-        return merged
+        return bounded
     }
 
     fun exportLines(facts: List<String>): String =
-        facts.map(::cleanFact).filter(String::isNotBlank).takeLast(MAX_ITEMS).joinToString("\n")
+        trimToLimit(facts).joinToString("\n")
 }
