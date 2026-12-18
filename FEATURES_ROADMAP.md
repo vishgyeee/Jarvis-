@@ -111,7 +111,7 @@ Status key: **Implemented in code** means a code path exists; it does not mean v
 
 | Control | Status | Current boundary |
 |---|---|---|
-| Central safety policy | Foundation added | Classifies sensitive actions as requiring approval, including generic accessibility-tap requests; exact-action one-use tokens exist for the screen preview flow. This is not yet a complete interactive approval workflow for every executor. |
+| Central safety policy | Deny-by-default classification added | Explicit safe action keys are allowlisted; sensitive actions require approval; unknown actions are denied. Exact-action one-use approval remains limited to the visible screen-label confirmation flow. Unsupported external actions stay blocked or open only user-reviewed drafts. |
 | Activity log | Added in code | Encrypted local event labels, bounded to the latest 100 entries; message bodies and API keys are not logged. |
 | Emergency kill switch | Added in code | Main screen and Advanced Tools provide stop controls; activation stops foreground voice service and blocks command handling, microphone restart and cloud AI requests until re-enabled. Device verification pending. |
 | Local-first cloud consent | Added in code | Cloud AI sending is OFF by default; user must opt in before a provider request is sent. Offline local AI is not included. |
