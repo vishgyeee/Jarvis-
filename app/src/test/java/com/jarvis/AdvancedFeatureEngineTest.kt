@@ -131,7 +131,7 @@ class AdvancedFeatureEngineTest {
         assertEquals(SafetyCenter.Decision.DENY, SafetyCenter.classifyAction(""))
     }
 
-    @Test fun safetyApprovalCannotBeIssuedForUnknownOrSafeActions() {
+    @Test fun safetyApprovalGateDoesNotAuthorizeUnknownActions() {
         assertEquals(SafetyCenter.Decision.DENY, SafetyCenter.classifyAction("run_arbitrary_command"))
         assertEquals(SafetyCenter.Decision.ALLOW, SafetyCenter.classifyAction("open_maps"))
     }
