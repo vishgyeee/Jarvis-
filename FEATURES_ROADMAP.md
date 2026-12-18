@@ -127,7 +127,9 @@ The existing Android project has a basic activity, a command engine, an accessib
 
 Advanced capabilities are tracked under the original product areas rather than as a second user-facing feature list. The engineering acceptance checklist remains in ADVANCED_FEATURES_SPEC.md. Long-Term Memory now has configurable retention limits (25, 50 or 100 items), duplicate-safe import, and clean export. Automated validation is pending for this change.
 
-### Integrated verification status
+- **Multi-Agent Team:** coordinated Planner/Researcher/Checker workflow now creates a bounded plan, fetches public Wikipedia/Crossref source records after user confirmation, and reports evidence limits. This is an in-app orchestrator, not three independent AI models; it does not execute the planned actions.
+
+## Integrated verification status
 
 - Builds #78–#85 passed on earlier advanced-feature commits.
 - Builds #86–#90 exposed a regression in the hardened action-name policy and its new tests. The policy normalization was simplified and corrected.
