@@ -122,6 +122,19 @@ class AdvancedFeatureEngineTest {
         assertFalse(SafetyCenter.requiresApproval("show_weather"))
     }
 
+    @Test fun safetyApprovalGateAllowsOnlyExplicitSafeActionsAndDeniesUnknowns() {
+        assertEquals(SafetyCenter.Decision.ALLOW, SafetyCenter.classifyAction("open_calendar"))
+        assertEquals(SafetyCenter.Decision.ALLOW, SafetyCenter.classifyAction("show_weather"))
+        assertEquals(SafetyCenter.Decision.REQUIRE_APPROVAL, SafetyCenter.classifyAction("send-message:contact-123"))
+        assertEquals(SafetyCenter.Decision.REQUIRE_APPROVAL, SafetyCenter.classifyAction("accessibility_tap:Open settings"))
+        assertEquals(SafetyCenter.Decision.DENY, SafetyCenter.classifyAction("unknown_plugin_action"))
+        assertEquals(SafetyCenter.Decision.DENY, SafetyCenter.classifyAction(""))
+    }
+
+    @Test fun safetyApprovalCannotBeIssuedForUnknownOrSafeActions() {
+        assertEquals(SafetyCenter.Decision.DENY, SafetyCenter.classifyAction("run_arbitrary_command"))
+        assertEquals(SafetyCenter.Decision.ALLOW, SafetyCenter.classifyAction("open_maps"))
+    }
     @Test fun quietHoursSupportsOvernightAndDaytimeWindows() {
         assertTrue(QuietHours.isQuietMinute(23 * 60, 22 * 60, 7 * 60))
         assertTrue(QuietHours.isQuietMinute(6 * 60 + 59, 22 * 60, 7 * 60))
