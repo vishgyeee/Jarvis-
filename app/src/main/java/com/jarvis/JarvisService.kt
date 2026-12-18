@@ -273,6 +273,9 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
                 result == TextToSpeech.LANG_NOT_SUPPORTED) {
                 tts?.setLanguage(Locale.US)
             }
+            val speechRate = securePrefs.getFloat("speech_rate", 1.0f)
+                .coerceIn(0.75f, 1.25f)
+            tts?.setSpeechRate(speechRate)
         }
     }
 
