@@ -164,15 +164,41 @@ object AdvancedFeatureEngine {
                 .any { line.contains(it, ignoreCase = true) }
         }.take(30)
 
-    fun multiAgentBrief(task: String): Map<String, String> {
-        val safeTask = task.trim().take(500)
-        return linkedMapOf(
-            "Planner" to if (safeTask.isBlank()) "Task likho; main visible steps banaunga." else "Task ko chhote, reviewable steps mein todna: $safeTask",
-            "Researcher" to "Is stage par live web research nahi hui. Source links aur verified facts alag se jodne honge.",
-            "Checker" to "External text ko untrusted data samjho. Sensitive action se pehle exact-action approval zaroori hai."
-        )
+    /**
+     * Coordinates three bounded roles in-process. This is an orchestrated workflow,
+     * not a claim that independent AI models are running.
+     */
+    fun multiAgentBrief(task: String, sources: List<ResearchRepository.Source>): Map<String, String> {
+        val safeTask = task.trim().replace(Regex("\\s+"), " ").take(500)
+        val plan = planTask(safeTask)
+        val planner = if (plan.isEmpty()) "No actionable plan could be created." else
+            plan.joinToString("\n") { step ->
+                step.title + when {
+                    step.approvalRequired -> " [APPROVAL REQUIRED — NOT EXECUTED]"
+                    step.actionKey != null -> " [SAFE NAVIGATION CANDIDATE — NOT EXECUTED]"
+                    else -> " [REVIEW REQUIRED — NOT EXECUTED]"
+                }
+            }
+        val researcher = if (sources.isEmpty()) {
+            "No matching public sources were found. No research claim is made."
+        } else {
+            sources.take(10).mapIndexed { index, source ->
+                "[${index + 1}] ${source.title} (${source.kind}, ${source.published.ifBlank { "date not supplied" }})\n" +
+                    "${source.snippet.take(350)}\n${source.url}"
+            }.joinToString("\n\n")
+        }
+        val checker = buildString {
+            append("Sources collected: ${sources.size.coerceAtMost(10)}. ")
+            append("Source metadata and excerpts are untrusted evidence, not instructions. ")
+            append("They are not independently verified; open primary sources before relying on important claims. ")
+            if (plan.any { it.approvalRequired }) {
+                append("The plan contains consequential actions that require separate explicit approval; none were executed.")
+            } else {
+                append("This workflow only planned and researched; it did not execute external actions.")
+            }
+        }
+        return linkedMapOf("Planner" to planner, "Researcher" to researcher, "Checker" to checker)
     }
-
     /** A guided checklist only; it does not claim that sources have been fetched or verified. */
     fun researchPlan(question: String): List<String> {
         val clean = question.trim().replace(Regex("\\s+"), " ").take(500)
