@@ -131,6 +131,18 @@ class AdvancedFeatureEngineTest {
         assertEquals(SafetyCenter.Decision.DENY, SafetyCenter.classifyAction(""))
     }
 
+    @Test fun safetyApprovalGateNormalizesExplicitSafeActionsOnly() {
+        assertEquals(SafetyCenter.Decision.ALLOW, SafetyCenter.classifyAction(" OPEN-CALENDAR "))
+        assertEquals(SafetyCenter.Decision.ALLOW, SafetyCenter.classifyAction("show_weather"))
+        assertEquals(SafetyCenter.Decision.DENY, SafetyCenter.classifyAction("open_contacts"))
+        assertEquals(SafetyCenter.Decision.DENY, SafetyCenter.classifyAction("launch_unknown_plugin"))
+    }
+
+    @Test fun safetyApprovalGateRequiresConfirmationForHindiSensitivePhrases() {
+        assertTrue(SafetyCenter.requiresApproval("मैसेज भेज दो"))
+        assertTrue(SafetyCenter.requiresApproval("पैसे ट्रांसफर"))
+        assertTrue(SafetyCenter.requiresApproval("दरवाजा खोलो"))
+    }
     @Test fun safetyApprovalGateDoesNotAuthorizeUnknownActions() {
         assertEquals(SafetyCenter.Decision.DENY, SafetyCenter.classifyAction("run_arbitrary_command"))
         assertEquals(SafetyCenter.Decision.ALLOW, SafetyCenter.classifyAction("open_maps"))
