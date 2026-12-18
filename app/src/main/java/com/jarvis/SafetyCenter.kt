@@ -75,9 +75,22 @@ object SafetyCenter {
         return protectedActions.any { normalized == it || normalized.startsWith("${it}_") }
     }
 
+    /** Classifies actions without Android state; unknown keys are denied by default. */
+    internal fun classifyAction(action: String): Decision {
+        if (action.isBlank()) return Decision.DENY
+        if (requiresApproval(action)) return Decision.REQUIRE_APPROVAL
+        val normalized = action.trim().lowercase()
+            .replace(Regex("[^a-z0-9]+"), "_").trim('_')
+        val explicitlySafeActions = setOf(
+            "open_calendar", "open_settings", "open_clock", "open_browser",
+            "open_maps", "open_calculator", "show_weather", "show_news"
+        )
+        return if (normalized in explicitlySafeActions) Decision.ALLOW else Decision.DENY
+    }
+
     fun evaluate(context: Context, action: String): Decision {
-        if (isKillSwitchActive(context) || action.isBlank()) return Decision.DENY
-        return if (requiresApproval(action)) Decision.REQUIRE_APPROVAL else Decision.ALLOW
+        if (isKillSwitchActive(context)) return Decision.DENY
+        return classifyAction(action)
     }
 
     fun issueOneTimeApproval(context: Context, exactAction: String, userConfirmed: Boolean): String? {

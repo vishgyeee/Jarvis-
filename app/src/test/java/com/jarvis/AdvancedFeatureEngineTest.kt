@@ -100,6 +100,26 @@ class AdvancedFeatureEngineTest {
         assertFalse(normalized.any { it == "oldest" })
     }
 
+    @Test fun safetyApprovalGateAllowsOnlyExplicitSafeActionsAndDeniesUnknowns() {
+        assertEquals(SafetyCenter.Decision.ALLOW, SafetyCenter.classifyAction("open_calendar"))
+        assertEquals(SafetyCenter.Decision.ALLOW, SafetyCenter.classifyAction("show_weather"))
+        assertEquals(SafetyCenter.Decision.REQUIRE_APPROVAL, SafetyCenter.classifyAction("send-message:contact-123"))
+        assertEquals(SafetyCenter.Decision.REQUIRE_APPROVAL, SafetyCenter.classifyAction("accessibility_tap:Open settings"))
+        assertEquals(SafetyCenter.Decision.DENY, SafetyCenter.classifyAction("unknown_plugin_action"))
+        assertEquals(SafetyCenter.Decision.DENY, SafetyCenter.classifyAction(""))
+    }
+
+    @Test fun safetyApprovalGateNormalizesExplicitSafeActionsOnly() {
+        assertEquals(SafetyCenter.Decision.ALLOW, SafetyCenter.classifyAction(" OPEN-CALENDAR "))
+        assertEquals(SafetyCenter.Decision.DENY, SafetyCenter.classifyAction("open_contacts"))
+        assertEquals(SafetyCenter.Decision.DENY, SafetyCenter.classifyAction("launch_unknown_plugin"))
+    }
+
+    @Test fun safetyApprovalGateRequiresConfirmationForHindiSensitivePhrases() {
+        assertTrue(SafetyCenter.requiresApproval("मैसेज भेज दो"))
+        assertTrue(SafetyCenter.requiresApproval("पैसे ट्रांसफर"))
+        assertTrue(SafetyCenter.requiresApproval("दरवाजा खोलो"))
+    }
     @Test fun genericAccessibilityTapAlwaysRequiresApproval() {
         assertTrue(SafetyCenter.requiresApproval("accessibility_tap"))
         assertTrue(SafetyCenter.requiresApproval("accessibility_tap:Open settings"))
