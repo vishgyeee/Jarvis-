@@ -710,6 +710,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             statusView.text = "Emergency stop active hai. Pehle Jarvis ko dobara chalu karo."
             return
         }
+        // Battery-aware gate: the service refuses to run always-listening on a near-empty battery.
+        val advice = batteryAdvice()
+        if (!advice.allowBackgroundListening) {
+            statusView.text = advice.message +
+                " Phone charge par lagao, ya Settings mein battery saver off karke dobara try karo."
+            return
+        }
+        if (advice.state == BatteryGuard.State.SAVING) {
+            statusView.text = advice.message
+        }
         val needed = mutableListOf(Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= 33) {
             needed.add(Manifest.permission.POST_NOTIFICATIONS)
@@ -722,6 +732,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         startBackgroundListening()
+    }
+
+    /** Current battery advice for listening decisions (unknown level is treated as normal). */
+    private fun batteryAdvice(): BatteryGuard.Advice {
+        val manager = getSystemService(android.os.BatteryManager::class.java)
+        val percent = try {
+            manager?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+        } catch (_: Exception) {
+            -1
+        }
+        val charging = try {
+            manager?.isCharging() ?: false
+        } catch (_: Exception) {
+            false
+        }
+        return BatteryGuard.advise(percent, charging, AppSettings.isBatterySaverEnabled(this))
     }
 
     private fun startBackgroundListening() {

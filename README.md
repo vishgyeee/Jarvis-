@@ -26,7 +26,8 @@ The app is built as a single debug-installable APK (see [Build](#build)).
   and only the reply *tone* changes. Voice pitch is never analysed — the recogniser returns text only.
 - Optional **background listening** foreground service: say “Jarvis …” followed by a command.
   Wake variants include `hey/ok jarvis` and `जार्विस`.
-- Battery-aware listening: full speed while charging, slower below 20%, stopped at 10% (toggleable).
+- Battery-aware listening: full speed while charging, slower below 20%, stopped at 10%, and the main
+  screen refuses to start always-listening on a critical battery (toggleable in Settings).
 - Interruption words: `ruko`, `रुको`, `stop`.
 - Free-form questions are answered by the selected cloud AI — from the chat box **and** from the
   background voice service.

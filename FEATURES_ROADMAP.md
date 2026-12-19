@@ -206,7 +206,7 @@ All 13 items requested for the voice assistant, with the honest boundary of each
 | Jarvis Wake Word Activation | Implemented in code | `WakePhrase` variants (`jarvis`, `hey/ok jarvis`, `जार्विस`, `ओके जार्विस`) | It is a speech-recognition wake phrase, not a low-power wake-word chip |
 | Always Listening Mode | Implemented in code | Toggle starts the foreground listening service; auto-restarts after errors | Costs battery; Android may limit background mic on some builds |
 | Background Operation | Implemented in code | Foreground service + notification with Stop, resumes after boot only when started manually | Force-stop by the OS/user stops it |
-| Low Battery Background Optimization | Implemented in code | `BatteryGuard`: charging = full speed, ≤20% = 2× delay, ≤10% = service stops itself; toggle in Settings | Thresholds are fixed constants, not per-phone tuned |
+| Low Battery Background Optimization | Implemented in code | `BatteryGuard`: charging = full speed, ≤20% = 2× delay, ≤10% = service stops itself and the main screen refuses to start listening; toggle in Settings | Thresholds are fixed constants, not per-phone tuned |
 | Human Emotion Detection | Implemented in code (text only) | `EmotionEngine` classifies happy/excited/sad/angry/stressed from words, caps and punctuation and adds a tone instruction to the prompt + an empathetic opener | **Voice tone, loudness and face are not analysed** — the recogniser returns text only. No medical inference |
 
 New pure units are covered by `LanguagePolicyTest`, `EmotionEngineTest`, `VoicePickerTest`,
