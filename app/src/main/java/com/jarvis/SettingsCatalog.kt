@@ -14,7 +14,10 @@ object SettingsCatalog {
         CONVERSATION("conversation", "CONVERSATION & TONE", listOf("personality", "tone", "emotion", "context", "memory")),
         LEARNING("learning", "LEARNING", listOf("feedback", "learning", "ratings", "thumbs", "reset")),
         SECURITY("security", "SECURITY", listOf("lock", "pin", "voice auth", "permission", "app control", "security")),
-        AI("ai", "AI MODEL", listOf("ai", "model", "provider", "claude", "gemini", "openrouter", "api")),
+        AI("ai", "AI MODEL", listOf(
+            "ai", "model", "provider", "claude", "gemini", "openrouter", "api",
+            "task", "temperature", "tokens", "cost", "usage", "fallback"
+        )),
         PRIVACY("privacy", "PRIVACY & BACKUP", listOf("privacy", "backup", "export", "import", "log", "data", "reset")),
         ABOUT("about", "ABOUT", listOf("about", "version", "help", "info"))
     }
@@ -58,6 +61,10 @@ object SettingsCatalog {
 
     const val AI_STATUS = "ai_status"
     const val AI_TEST = "ai_test"
+    const val AI_TASKS = "ai_tasks"
+    const val AI_FALLBACK = "ai_fallback"
+    const val AI_USAGE = "ai_usage"
+    const val AI_USAGE_RESET = "ai_usage_reset"
 
     const val APP_LOCK = "app_lock"
     const val LOCK_NOW = "lock_now"
@@ -103,6 +110,10 @@ object SettingsCatalog {
 
         Entry(AI_STATUS, Section.AI, "Provider & model", "Selected provider, model, key status", Kind.INFO),
         Entry(AI_TEST, Section.AI, "AI connection test / key manage", "Main screen par", Kind.ACTION),
+        Entry(AI_TASKS, Section.AI, "Per-task model settings", "Chat, analysis, engineering, simulation, research", Kind.ACTION),
+        Entry(AI_FALLBACK, Section.AI, "Fallback provider", "Primary fail ho to doosra provider", Kind.CYCLE),
+        Entry(AI_USAGE, Section.AI, "Token usage & cost (local)", "Estimate — provider ke response se", Kind.INFO),
+        Entry(AI_USAGE_RESET, Section.AI, "Reset usage counters", "Sirf local counters", Kind.ACTION),
 
         Entry(APP_LOCK, Section.SECURITY, "App lock (PIN)", "4-8 digit PIN, salted hash", Kind.ACTION),
         Entry(LOCK_NOW, Section.SECURITY, "Lock Jarvis now", "Turant lock karo", Kind.ACTION),

@@ -196,6 +196,10 @@ class EngineeringActivity : Activity() {
                 "losses hote hain — final design ke liye datasheet aur safety margin check karo."
         ))
 
+        AiExplain.attach(this, column, AiTaskPolicy.ENGINEERING, "CALCULATION AI SE SAMJHAO") {
+            resultView.text.toString()
+        }
+
         setContentView(JarvisUi.screen(context, column))
     }
 

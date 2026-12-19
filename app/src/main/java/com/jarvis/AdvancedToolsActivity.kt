@@ -687,7 +687,10 @@ class AdvancedToolsActivity : Activity() {
             showText("Cloud AI is OFF", "AI report banane ke liye pehle Main screen par Cloud AI consent ON karo. Source search alag se kaam karta hai.")
             return
         }
-        val provider = AiProviders.selected(this)
+        // Research has its own task settings, so a long cited report can use a different model
+        // than the quick chat replies.
+        val route = AiRouter.route(this, AiTaskPolicy.RESEARCH)
+        val provider = route.providers.first()
         val providerName = AiProviders.name(provider)
         val apiKey = AiProviders.key(this, provider)
         if (apiKey.isBlank()) {
@@ -711,7 +714,16 @@ class AdvancedToolsActivity : Activity() {
                     try {
                         val report = ResearchRepository.synthesize(
                             result.question, result.sources, provider, apiKey,
-                            AiProviders.model(this@AdvancedToolsActivity, provider)
+                            AiRouter.modelFor(this@AdvancedToolsActivity, route, provider),
+                            route.profile.temperature,
+                            route.profile.maxTokens
+                        )
+                        AiClient.recordReplyUsage(
+                            this@AdvancedToolsActivity,
+                            AiTaskPolicy.RESEARCH,
+                            provider,
+                            ResearchRepository.buildSynthesisPrompt(result.question, result.sources).length,
+                            report
                         )
                         runOnUiThread { showResearchReport(result, report) }
                     } catch (error: Exception) {

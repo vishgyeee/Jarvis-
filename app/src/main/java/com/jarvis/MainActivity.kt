@@ -969,7 +969,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             SafetyCenter.record(this, "CLOUD_AI_REQUEST_BLOCKED")
             return
         }
-        val usedProvider = provider
+        // Per-task routing: the chat task may have its own provider/model in AI model settings.
+        val route = AiRouter.route(this, AiTaskPolicy.CHAT)
+        val usedProvider = route.providers.first()
         val key = AiProviders.key(this, usedProvider)
         if (key.isEmpty()) {
             val reply = "Boss, " + providerName() + " ki API key nahi hai. Settings mein key daalo, " +
@@ -1002,37 +1004,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             statusView.text = statusView.text.toString() + "\nTone: " +
                 reading.emotion.label + " (" + reading.confidencePercent + "%) — " + reading.cue
         }
-        val model = AiProviders.model(this, usedProvider)
-        val body = AiClient.buildRequestBody(
-            provider = usedProvider,
-            model = model,
-            systemPrompt = AssistantPersona.systemPrompt(this, guidance),
-            messages = chatMessages(),
-            maxTokens = 500
-        )
-        val request = AiClient.buildRequest(usedProvider, key, model, body)
-        SafetyCenter.record(this, "CLOUD_AI_REQUEST_SENT")
-
-        client.newCall(request).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                runOnUiThread { showError("Network error: ${e.message}") }
+        // The shared client applies the task profile (model, temperature, max tokens) and retries
+        // the fallback provider when the primary one fails; usage is counted there.
+        val pending = chatMessages()
+        val priorTurns = if (pending.isEmpty()) pending else pending.dropLast(1)
+        Thread {
+            try {
+                val reply = AiClient.ask(
+                    this,
+                    rewrite.text,
+                    priorTurns,
+                    guidance,
+                    AiTaskPolicy.CHAT
+                )
+                runOnUiThread { say(reply) }
+            } catch (e: Exception) {
+                val message = e.message ?: "Jawab nahi mila."
+                runOnUiThread { showError(message) }
             }
-
-            override fun onResponse(call: Call, response: Response) {
-                val raw = response.body?.string() ?: ""
-                runOnUiThread {
-                    if (!response.isSuccessful) {
-                        showError("Error ${response.code}: ${raw.take(300)}")
-                        return@runOnUiThread
-                    }
-                    try {
-                        say(AiClient.parseReply(usedProvider, raw))
-                    } catch (e: Exception) {
-                        showError(e.message ?: "Jawab padhne mein dikkat aayi.")
-                    }
-                }
-            }
-        })
+        }.start()
     }
 
     private fun say(reply: String) {

@@ -52,6 +52,10 @@ class AnalysisActivity : Activity() {
                 "keyword counting hai — asli language model nahi. Koi data upload nahi hota."
         ))
 
+        AiExplain.attach(this, column, AiTaskPolicy.ANALYSIS, "RESULT KO AI SE SAMJHAO") {
+            resultView.text.toString()
+        }
+
         setContentView(JarvisUi.screen(context, column))
     }
 

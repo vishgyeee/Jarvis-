@@ -287,3 +287,20 @@ New tests: `AppLockPolicyTest` (9), `VoiceAuthPolicyTest` (9), `AppControlPolicy
 Also: settings backup still exports none of these security keys (a test enforces that).
 Remaining from the 13-module spec: AI provider/model routing + usage (step 4), Gmail OAuth (step 5),
 overlay bubble + broad accessibility control (step 6), memory/automation/plugins (step 7).
+
+
+### Step 4 of the new build order — AI model settings (2026-12-19)
+
+| Spec item | Status | What exists | Boundary |
+|---|---|---|---|
+| Per-task model selection | Implemented in code | `AiTaskPolicy` (chat, analysis, engineering, simulation, research) + `AiModelPolicy` + `AiRouter`; stored per task in `AiModelStore` and applied in `AiClient.ask` | A task with provider AUTO follows the main screen selection |
+| Real call sites for every task | Implemented in code | Chat/voice = chat task; `AiExplain` "AI se samjhao" on Analysis, Engineering and Simulator screens; deep research = research task | Explain buttons need cloud-AI consent + key, and never send anything automatically |
+| Temperature & max tokens | Implemented in code | Clamped 0.0–1.0 and 64–2000, sent in all three provider request bodies | No streaming/top-p controls yet |
+| Fallback model/provider | Implemented in code | Ordered plan in `AiRouter.plan`; the shared client retries only providers with a saved key | The main-screen chat path retries through `AiClient.ask`; research retries are not wired |
+| Token usage & cost | Implemented in code | `AiUsageParser` reads provider `usage`, `AiUsage` estimates otherwise; micro-dollar cost from editable example prices, per-task and total counters in `AiSettingsActivity` | Estimate, not the provider bill |
+| Model settings screen | Implemented in code | `AiSettingsActivity`: per-task provider/model/temperature/tokens/reset, fallback, prices, usage | Model IDs are validated but not verified against the provider catalogue |
+
+New tests: `AiTaskPolicyTest` (4), `AiModelPolicyTest` (10), `AiPricingTest` (3), `AiUsageTest` (8),
+`AiUsageParserTest` (6), `AiRouterTest` (6) → suite **286**.
+Remaining: Gmail OAuth (step 5, needs the user's Google Cloud client ID), overlay bubble + broad
+accessibility phone control (step 6), memory/automation/plugins (step 7).

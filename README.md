@@ -7,7 +7,7 @@ enable it and add your own provider key.
 The app is built as a single debug-installable APK (see [Build](#build)).
 
 > Status: functional prototype. Everything below exists in code, and CI builds a debug APK and runs the
-> unit tests (latest verified run is recorded in the roadmap; 249 unit tests). Device behaviour — voice, notifications, accessibility, reboot recovery,
+> unit tests (latest verified run is recorded in the roadmap; 286 unit tests). Device behaviour — voice, notifications, accessibility, reboot recovery,
 > live provider calls — still needs testing on a real phone. The roadmap documents the honest state of
 > each feature.
 
@@ -157,6 +157,25 @@ request to `main`, then uploads the **Jarvis-APK** artifact (and the test report
 - **Data controls** — export the activity log to the clipboard, and clear local memory + chat history
   + feedback ratings from Settings without touching API keys.
 
+## AI model settings (2026-12-19 pass)
+
+- **A model per task** — chat, analysis, engineering, simulation and research each get their own
+  provider, model ID, temperature (0.0–1.0) and max tokens (64–2000). `AiRouter` resolves it per
+  request; `AiModelPolicy` clamps every stored value so a hand-edited or imported value can never
+  reach a network call.
+- **Real call sites** — chat/voice uses the chat task, "AI se samjhao" buttons on the analysis,
+  engineering and simulation screens use their own task, and deep research reports use the research
+  task with a larger token budget.
+- **Fallback provider** — if the primary provider fails (network, quota, retired model) the shared
+  client retries the fallback provider, but only when that provider has a saved key. Consent and
+  the kill switch are still checked first.
+- **Usage & cost, locally** — token counts come from the provider's own `usage` block when it sends
+  one, otherwise a 4-characters-per-token estimate. Cost uses editable example prices in
+  micro-dollars and is always labelled an estimate. Counters live on the phone and can be reset.
+
+Honest limits: example prices are not your provider bill, the estimate is not exact, and a model ID
+is only as valid as the provider's current catalogue.
+
 ---
 
 ## Safety model
@@ -197,6 +216,8 @@ request to `main`, then uploads the **Jarvis-APK** artifact (and the test report
 | `AppLockPolicy.kt`, `AppLockManager.kt`, `LockActivity.kt` | PIN hashing/lockout rules, encrypted lock storage, lock screen |
 | `VoiceAuthPolicy.kt`, `VoiceAuthStore.kt` | Voice passphrase rules + hashed storage and session gate |
 | `AppControlPolicy.kt`, `AppControlStore.kt`, `AppControlActivity.kt`, `PermissionManagerActivity.kt` | Per-app allow-list (banking blocked) and permission manager |
+| `AiTaskPolicy.kt`, `AiModelPolicy.kt`, `AiModelStore.kt`, `AiRouter.kt` | Per-task model/temperature/token rules, storage and provider routing with fallback |
+| `AiUsage.kt`, `AiUsageParser.kt`, `AiPricing.kt`, `AiExplain.kt`, `AiSettingsActivity.kt` | Token/cost maths, provider usage parsing, example prices, "explain with AI" block, settings screen |
 | `AnalysisEngine.kt`, `EngineeringAssistant.kt`, `ScenarioSimulator.kt`, `InputParsing.kt` | Pure analysis/prediction, engineering formulae, what-if simulations, input validation |
 | `ConversationManager.kt`, `Personality.kt` | Small talk + follow-up context, personality profiles |
 | `LanguagePolicy.kt`, `EmotionEngine.kt`, `VoicePicker.kt`, `BatteryGuard.kt`, `WakePhrase.kt` | Hindi/English/Hinglish routing, text emotion → tone, TTS voice selection, battery-aware listening, wake-phrase parsing |
@@ -210,14 +231,14 @@ request to `main`, then uploads the **Jarvis-APK** artifact (and the test report
 gradle testDebugUnitTest
 ```
 
-249 unit tests cover the pure safety/planning logic (`AdvancedFeatureEngineTest`, `ResearchRepositoryTest`),
+286 unit tests cover the pure safety/planning logic (`AdvancedFeatureEngineTest`, `ResearchRepositoryTest`),
 the calculator, the shared persona prompt, provider model validation and request/response handling
 (`AiClientTest` uses a real `org.json` implementation on the JVM), plus the new engines:
 `AnalysisEngineTest`, `EngineeringAssistantTest`, `ScenarioSimulatorTest`, `ConversationManagerTest`,
 `PersonalityTest`, `FeedbackPolicyTest`, `InputParsingTest`, `LanguagePolicyTest`, `EmotionEngineTest`,
 `VoicePickerTest`, `BatteryGuardTest`, `WakePhraseTest`, `DashboardWidgetsTest` and
-`DashboardVoiceTest`, `SettingsCatalogTest`, `SettingsBackupTest`, `AppLockPolicyTest`, `VoiceAuthPolicyTest` and
-`AppControlPolicyTest`.
+`DashboardVoiceTest`, `SettingsCatalogTest`, `SettingsBackupTest`, `AppLockPolicyTest`, `VoiceAuthPolicyTest`, `AppControlPolicyTest`, `AiTaskPolicyTest`,
+`AiModelPolicyTest`, `AiPricingTest`, `AiUsageTest`, `AiUsageParserTest` and `AiRouterTest`.
 
 Not covered by automated tests: anything that needs a device — speech recognition, TTS, notifications,
 reboot recovery, accessibility behaviour, and real provider calls.

@@ -158,6 +158,15 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
                 append(AppControlStore.allowed(this@SettingsActivity).size).append(" chune hue")
             }
         }
+        SettingsCatalog.Section.AI -> buildString {
+            val provider = AiProviders.selected(this@SettingsActivity)
+            append(AiProviders.name(provider)).append(" • ").append(AiProviders.model(this@SettingsActivity, provider))
+            append(" • key ").append(if (AiProviders.hasKey(this@SettingsActivity, provider)) "saved" else "nahi")
+            append(" • fallback ")
+            val fallback = AiModelStore.fallback(this@SettingsActivity)
+            append(if (fallback == AiModelPolicy.AUTO_PROVIDER) "OFF" else AiProviders.name(fallback))
+            append(" • usage ").append(AiUsage.format(AiModelStore.totalUsage(this@SettingsActivity)))
+        }
         SettingsCatalog.Section.PRIVACY ->
             "Settings summary, activity log aur backup sab local hain. Import sirf allowed keys likhta hai."
         else -> null
@@ -229,6 +238,10 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
             "PITCH: " + String.format(Locale.US, "%.2f", AppSettings.voicePitch(this))
         SettingsCatalog.PERSONALITY ->
             "PERSONALITY: " + Personality.fromIndex(AppSettings.personalityIndex(this)).label.uppercase()
+        SettingsCatalog.AI_FALLBACK -> {
+            val fallback = AiModelStore.fallback(this)
+            "FALLBACK: " + if (fallback == AiModelPolicy.AUTO_PROVIDER) "OFF" else AiProviders.name(fallback).uppercase()
+        }
         else -> "—"
     }
 
@@ -263,6 +276,19 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
             }
             SettingsCatalog.PERSONALITY ->
                 AppSettings.setPersonalityIndex(this, (AppSettings.personalityIndex(this) + 1) % Personality.COUNT)
+            SettingsCatalog.AI_FALLBACK -> {
+                val current = AiModelStore.fallback(this)
+                val next = when {
+                    current == AiModelPolicy.AUTO_PROVIDER -> 0
+                    current + 1 >= AiProviders.COUNT -> AiModelPolicy.AUTO_PROVIDER
+                    else -> current + 1
+                }
+                AiModelStore.setFallback(this, next)
+                JarvisUi.toast(this,
+                    if (next == AiModelPolicy.AUTO_PROVIDER) "Fallback OFF."
+                    else "Fallback: " + AiProviders.name(next) + " (key honi chahiye)."
+                )
+            }
         }
     }
 
@@ -290,6 +316,16 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
                 JarvisUi.toast(this, "Learning data reset ho gaya.")
             }
             SettingsCatalog.AI_TEST -> startActivity(Intent(this, MainActivity::class.java))
+            SettingsCatalog.AI_TASKS -> startActivity(Intent(this, AiSettingsActivity::class.java))
+            SettingsCatalog.AI_USAGE_RESET -> confirm(
+                "Usage counters reset karna hai?",
+                "Sirf local request/token/cost counters zero honge. API keys, model settings aur " +
+                    "provider ka actual bill nahi badlega."
+            ) {
+                AiModelStore.resetUsage(this)
+                renderList()
+                JarvisUi.toast(this, "Usage counters reset ho gaye.")
+            }
             SettingsCatalog.APP_LOCK -> setupAppLock()
             SettingsCatalog.LOCK_NOW -> {
                 AppLockManager.lockNow(this)
@@ -346,6 +382,12 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun infoText(id: String): String = when (id) {
+        SettingsCatalog.AI_USAGE -> {
+            val lines = (0 until AiTaskPolicy.COUNT).map { task ->
+                AiTaskPolicy.label(task) + ": " + AiUsage.format(AiModelStore.usage(this, task))
+            } + "TOTAL: " + AiUsage.format(AiModelStore.totalUsage(this))
+            lines.joinToString("\n") + "\n\n" + AiUsage.describe()
+        }
         SettingsCatalog.AI_STATUS -> {
             val provider = AiProviders.selected(this)
             "Provider: " + AiProviders.name(provider) +

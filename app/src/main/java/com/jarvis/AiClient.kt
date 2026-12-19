@@ -29,12 +29,19 @@ object AiClient {
         .callTimeout(60, TimeUnit.SECONDS)
         .build()
 
-    /** Blocking chat call used by the foreground voice service (never call on the main thread). */
+    /**
+     * Blocking chat call used by the foreground voice service (never call on the main thread).
+     *
+     * The provider/model/temperature/max-token values come from [AiRouter], so every feature can
+     * have its own model, and a failed primary provider can fall back to a second one that has a
+     * saved key. Token usage is recorded locally after every successful reply.
+     */
     fun ask(
         context: Context,
         question: String,
         history: List<Message> = emptyList(),
-        guidance: String? = null
+        guidance: String? = null,
+        task: Int = AiTaskPolicy.CHAT
     ): String {
         val clean = question.trim()
         require(clean.isNotBlank()) { "Question is empty." }
@@ -42,30 +49,90 @@ object AiClient {
             throw IllegalStateException("Emergency stop is active.")
         }
         require(SafetyCenter.isCloudAiAllowed(context)) { "Cloud AI permission is OFF." }
-        val provider = AiProviders.selected(context)
-        val key = AiProviders.key(context, provider)
-        require(key.isNotBlank()) { "${AiProviders.name(provider)} API key is missing." }
-        val model = AiProviders.model(context, provider)
+        val route = AiRouter.route(context, task)
         val messages = bounded(history) + Message("user", clean)
-        val body = buildRequestBody(
-            provider = provider,
-            model = model,
-            systemPrompt = AssistantPersona.systemPrompt(context, guidance),
-            messages = messages,
-            maxTokens = 500
-        )
-        val request = buildRequest(provider, key, model, body)
+        val systemPrompt = AssistantPersona.systemPrompt(context, guidance)
         SafetyCenter.record(context, "CLOUD_AI_REQUEST_SENT")
-        client.newCall(request).execute().use { response ->
-            val raw = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                throw IllegalStateException(
-                    "${AiProviders.name(provider)} returned HTTP ${response.code}. " +
-                        "Check the API key, quota and model ID."
-                )
+
+        var lastError: Exception? = null
+        route.providers.forEachIndexed { index, provider ->
+            val key = AiProviders.key(context, provider)
+            if (key.isBlank()) {
+                lastError = IllegalStateException("${AiProviders.name(provider)} API key is missing.")
+                return@forEachIndexed
             }
-            return parseReply(provider, raw)
+            val model = AiRouter.modelFor(context, route, provider)
+            val body = buildRequestBody(
+                provider = provider,
+                model = model,
+                systemPrompt = systemPrompt,
+                messages = messages,
+                maxTokens = route.profile.maxTokens,
+                temperature = route.profile.temperature
+            )
+            val request = buildRequest(provider, key, model, body)
+            try {
+                client.newCall(request).execute().use { response ->
+                    val raw = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException(
+                            "${AiProviders.name(provider)} returned HTTP ${response.code}. " +
+                                "Check the API key, quota and model ID."
+                        )
+                    }
+                    val reply = parseReply(provider, raw)
+                    recordUsage(context, route.task, provider, systemPrompt, messages, reply, raw)
+                    if (index > 0) SafetyCenter.record(context, "AI_FALLBACK_USED")
+                    return reply
+                }
+            } catch (e: Exception) {
+                lastError = e
+                SafetyCenter.record(context, "AI_PROVIDER_FAILED")
+            }
         }
+        throw lastError ?: IllegalStateException("No AI provider is configured.")
+    }
+
+    /** Real usage when the provider reports it, otherwise a length-based estimate. */
+    private fun recordUsage(
+        context: Context,
+        task: Int,
+        provider: Int,
+        systemPrompt: String,
+        messages: List<Message>,
+        reply: String,
+        raw: String
+    ) = recordReplyUsage(
+        context = context,
+        task = task,
+        provider = provider,
+        inputChars = systemPrompt.length + messages.sumOf { it.content.length },
+        reply = reply,
+        raw = raw
+    )
+
+    /**
+     * Saves one request into the local usage counters. Used by call sites that build their own
+     * request (main chat screen, research reports) so their tokens are counted too.
+     */
+    fun recordReplyUsage(
+        context: Context,
+        task: Int,
+        provider: Int,
+        inputChars: Int,
+        reply: String,
+        raw: String = ""
+    ) {
+        val reported = AiUsageParser.parse(provider, raw)
+        val input = reported?.inputTokens ?: AiUsage.estimateTokensFromChars(inputChars)
+        val output = reported?.outputTokens ?: AiUsage.estimateTokens(reply)
+        val cost = AiUsage.costMicros(
+            input.toLong(),
+            output.toLong(),
+            AiModelStore.priceIn(context, provider),
+            AiModelStore.priceOut(context, provider)
+        )
+        AiModelStore.recordUsage(context, AiTaskPolicy.normalize(task), AiUsage.Delta(input, output, cost))
     }
 
     internal fun bounded(history: List<Message>): List<Message> = history
@@ -77,10 +144,12 @@ object AiClient {
         model: String,
         systemPrompt: String,
         messages: List<Message>,
-        maxTokens: Int
+        maxTokens: Int,
+        temperature: Float = AiModelPolicy.DEFAULT_TEMPERATURE
     ): String {
         val safeMessages = bounded(messages)
         val boundedTokens = maxTokens.coerceIn(64, 2_000)
+        val boundedTemperature = AiModelPolicy.coerceTemperature(temperature)
         return when (AiProviders.normalize(provider)) {
             AiProviders.CLAUDE -> {
                 val array = JSONArray()
@@ -94,6 +163,7 @@ object AiClient {
                 JSONObject()
                     .put("model", model)
                     .put("max_tokens", boundedTokens)
+                    .put("temperature", boundedTemperature.toDouble())
                     .put("system", systemPrompt)
                     .put("messages", array)
                     .toString()
@@ -110,7 +180,12 @@ object AiClient {
                 JSONObject()
                     .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt))))
                     .put("contents", contents)
-                    .put("generationConfig", JSONObject().put("maxOutputTokens", boundedTokens))
+                    .put(
+                        "generationConfig",
+                        JSONObject()
+                            .put("maxOutputTokens", boundedTokens)
+                            .put("temperature", boundedTemperature.toDouble())
+                    )
                     .toString()
             }
             else -> {
@@ -127,6 +202,7 @@ object AiClient {
                     .put("model", model)
                     .put("messages", array)
                     .put("max_tokens", boundedTokens)
+                    .put("temperature", boundedTemperature.toDouble())
                     .toString()
             }
         }

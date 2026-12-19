@@ -82,6 +82,9 @@
             android:name=".AppControlActivity"
             android:exported="false" />
         <activity
+            android:name=".AiSettingsActivity"
+            android:exported="false" />
+        <activity
             android:name=".MainActivity"
             android:exported="true">
             <intent-filter>

@@ -141,6 +141,10 @@ class SimulatorActivity : Activity() {
                 "Koi data upload nahi hota."
         ))
 
+        AiExplain.attach(this, column, AiTaskPolicy.SIMULATION, "SIMULATION AI SE SAMJHAO") {
+            resultView.text.toString()
+        }
+
         setContentView(JarvisUi.screen(context, column))
     }
 
