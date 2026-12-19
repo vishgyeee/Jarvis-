@@ -182,4 +182,8 @@ same Kotlin/Android stub harness, and the GitHub Actions run for the push record
 Device verification (touch animation feel, radar frame rate, TTS/voice small talk, real provider calls)
 is still pending and must be done on a phone before calling any of this release-ready.
 
-CI run for this pass: recorded in the follow-up documentation commit after the workflow finished.
+CI for this pass: run [50489921870](https://github.com/vishgyeee/Jarvis-/actions/runs/50489921870) passed
+`testDebugUnitTest`, `assembleDebug` and both artifact uploads. The first run of the same app code
+(run 50489718941) failed in the unit-test step; its raw log could not be downloaded from the runner
+network, so the workflow now prints failures as an annotation, and the unchanged code passed on the
+next push. CI green still says nothing about device behaviour.
