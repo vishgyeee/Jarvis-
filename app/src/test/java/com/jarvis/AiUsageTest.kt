@@ -51,7 +51,7 @@ class AiUsageTest {
             AiUsage.Totals(),
             AiUsage.Delta(500_000, -20, -1_000)
         )
-        assertEquals(AiUsage.MAX_TOKENS_PER_REQUEST, totals.inputTokens)
+        assertEquals(AiUsage.MAX_TOKENS_PER_REQUEST.toLong(), totals.inputTokens)
         assertEquals(0L, totals.outputTokens)
         assertEquals(0L, totals.costMicros)
     }
