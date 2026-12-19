@@ -158,6 +158,17 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
                 append(AppControlStore.allowed(this@SettingsActivity).size).append(" chune hue")
             }
         }
+        SettingsCatalog.Section.GMAIL -> buildString {
+            val snapshot = GmailAuth.snapshot(this@SettingsActivity)
+            when {
+                !snapshot.clientIdSaved -> append("Client ID save nahi hai — Gmail connect nahi hoga.")
+                !snapshot.connected -> append("Client ID saved. CONNECT GMAIL dabao.")
+                else -> {
+                    append("Connected").append(if (snapshot.account.isBlank()) "" else " (" + snapshot.account + ")")
+                    append(" • unread ").append(snapshot.unread)
+                }
+            }
+        }
         SettingsCatalog.Section.AI -> buildString {
             val provider = AiProviders.selected(this@SettingsActivity)
             append(AiProviders.name(provider)).append(" • ").append(AiProviders.model(this@SettingsActivity, provider))
@@ -317,6 +328,17 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
             }
             SettingsCatalog.AI_TEST -> startActivity(Intent(this, MainActivity::class.java))
             SettingsCatalog.AI_TASKS -> startActivity(Intent(this, AiSettingsActivity::class.java))
+            SettingsCatalog.GMAIL_SETUP -> startActivity(Intent(this, GmailActivity::class.java))
+            SettingsCatalog.GMAIL_SYNC -> syncGmail()
+            SettingsCatalog.GMAIL_DISCONNECT -> confirm(
+                "Gmail disconnect karna hai?",
+                "Access token aur cached subject list phone se delete ho jayenge. Client ID reh " +
+                    "jayega, taaki dobara connect aasaan ho."
+            ) {
+                GmailAuth.disconnect(this)
+                renderList()
+                JarvisUi.toast(this, "Gmail disconnect ho gaya.")
+            }
             SettingsCatalog.AI_USAGE_RESET -> confirm(
                 "Usage counters reset karna hai?",
                 "Sirf local request/token/cost counters zero honge. API keys, model settings aur " +
@@ -382,6 +404,18 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun infoText(id: String): String = when (id) {
+        SettingsCatalog.GMAIL_STATUS -> {
+            val snapshot = GmailAuth.snapshot(this)
+            val lines = listOf(
+                "Client ID saved: " + if (snapshot.clientIdSaved) "haan" else "nahi",
+                "Connected: " + if (snapshot.connected) "haan" else "nahi",
+                "Account: " + snapshot.account.ifBlank { "—" },
+                "Unread: " + snapshot.unread,
+                "Last sync: " + if (snapshot.syncedAt == 0L) "kabhi nahi" else "haan",
+                "Scope: sirf inbox padhna + compose/send"
+            )
+            lines.joinToString("\n") + "\n\n" + GmailPolicy.describe()
+        }
         SettingsCatalog.AI_USAGE -> {
             val lines = (0 until AiTaskPolicy.COUNT).map { task ->
                 AiTaskPolicy.label(task) + ": " + AiUsage.format(AiModelStore.usage(this, task))
@@ -639,5 +673,24 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
         tts?.shutdown()
         tts = null
         super.onDestroy()
+    }
+    /** Manual inbox sync from Settings; network work stays off the UI thread. */
+    private fun syncGmail() {
+        if (!GmailAuth.isConnected(this)) {
+            JarvisUi.toast(this, "Pehle Gmail connect karo (Settings → Gmail connect).")
+            return
+        }
+        JarvisUi.toast(this, "Inbox sync ho rahi hai…")
+        Thread {
+            try {
+                GmailClient.sync(this)
+                runOnUiThread {
+                    renderList()
+                    JarvisUi.toast(this, "Inbox sync ho gaya.")
+                }
+            } catch (error: Exception) {
+                runOnUiThread { JarvisUi.toast(this, error.message ?: "Sync fail ho gaya.") }
+            }
+        }.start()
     }
 }

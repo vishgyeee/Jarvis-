@@ -304,3 +304,19 @@ New tests: `AiTaskPolicyTest` (4), `AiModelPolicyTest` (10), `AiPricingTest` (3)
 `AiUsageParserTest` (6), `AiRouterTest` (6) → suite **286**.
 Remaining: Gmail OAuth (step 5, needs the user's Google Cloud client ID), overlay bubble + broad
 accessibility phone control (step 6), memory/automation/plugins (step 7).
+
+
+### Step 5 of the new build order — Gmail (2026-12-19)
+
+| Spec item | Status | What exists | Boundary |
+|---|---|---|---|
+| Gmail OAuth connect | Implemented in code | `GmailPolicy` (auth URL, PKCE S256, state, token parsing), `GmailAuth` (encrypted client ID/verifier/state/tokens), `GmailActivity` connect + redirect handling | Needs **your** Google Cloud OAuth client ID; live round trip unverified |
+| Inbox read / unread count | Implemented in code | `GmailParser` (message list, headers, text body, unread flag), `GmailClient.inbox/unreadCount`, dashboard widget + inbox preview | Latest messages only; no attachments, labels or search UI |
+| Send mail | Implemented in code | Compose → review dialog → `SafetyCenter.issueOneTimeApproval` + `consumeOneTimeApproval` → `messages/send` with RFC 822 built locally (header-injection safe, RFC 2047 subjects) | Blocked by kill switch, missing consent or an unsolved voice-auth gate |
+| Voice + status | Implemented in code | "inbox check" (cached, with sync age), "gmail kholo", Settings Gmail section (connect/status/sync/disconnect) | Voice never sends mail directly — sending stays on the confirmed screen |
+| Token security | Implemented in code | EncryptedSharedPreferences, refresh with 60 s skew, single 401 retry, tokens redacted in display | A rooted device with a running app can still read them |
+
+New tests: `GmailPolicyTest` (11), `GmailParserTest` (10) → suite **308**.
+Remaining: overlay bubble + broad accessibility control (step 6), memory/automation/plugins (step 7),
+plus unbuilt items (smart-home, vehicle, PC companion, camera OCR, voiceprint, on-device LLM,
+release signing, weather API).

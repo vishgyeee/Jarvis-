@@ -148,6 +148,10 @@ class CommandEngine(
                 has(t, "kitne baje", "time", "tarikh") -> tellTime(t)
                 has(t, "call") -> doCall(t)
                 has(t, "message", "sms", "whatsapp") -> composeMessage(t)
+                // Gmail module: read-only inbox reporting works from cache; sending a mail always
+                // goes through the Gmail screen's confirmation + approval token.
+                has(t, "gmail kholo", "gmail screen", "email screen", "gmail setup") -> openGmailScreen()
+                has(t, "inbox", "unread", "email check", "mail check", "kitne email", "kitne mail") -> reportInbox()
                 has(t, "email") -> composeEmail(t)
                 has(t, "calendar", "meeting") -> createCalendarDraft(t)
                 has(t, "weather") -> {
@@ -270,6 +274,17 @@ class CommandEngine(
             }
             DashboardVoice.Action.READ_STATUS -> {
                 say(SystemStatus.summary(SystemStatus.read(context)))
+            }
+            DashboardVoice.Action.OPEN_EMAIL -> {
+                if (GmailAuth.hasClientId(context)) {
+                    openScreen(Intent(context, GmailActivity::class.java), match.reply)
+                } else {
+                    openScreen(
+                        Intent(context, DashboardActivity::class.java)
+                            .putExtra(DashboardActivity.EXTRA_SECTION, "email"),
+                        match.reply
+                    )
+                }
             }
             DashboardVoice.Action.OPEN_ANALYSIS ->
                 openScreen(Intent(context, AnalysisActivity::class.java), match.reply)
@@ -564,6 +579,34 @@ class CommandEngine(
             else intent
         )
         say("Message draft khol diya. Bhejne se pehle aap check kar lena.")
+    }
+
+    private fun openGmailScreen() {
+        context.startActivity(
+            Intent(context, GmailActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        say("Gmail screen khol di. Wahan client ID, connect aur inbox sab hai.")
+    }
+
+    /** Cached Gmail status — no network call happens inside a voice reply. */
+    private fun reportInbox() {
+        val snapshot = GmailAuth.snapshot(context)
+        when {
+            !snapshot.clientIdSaved ->
+                say("Gmail connect nahi hai. Settings ke Gmail section mein apna Google Cloud " +
+                    "client ID daalo, phir connect karo — bina uske main emails padh nahi sakta.")
+            !snapshot.connected ->
+                say("Client ID saved hai par Gmail connect nahi hai. Gmail screen khol kar OAuth " +
+                    "consent do, phir inbox bata dunga.")
+            else -> {
+                val latest = if (snapshot.latest.isEmpty()) ""
+                else ". Latest: " + snapshot.latest.take(3).joinToString(", ")
+                val age = if (snapshot.syncedAt == 0L) "Abhi tak sync nahi hua"
+                else "Last sync " + ((System.currentTimeMillis() - snapshot.syncedAt) / 60_000L)
+                    .coerceAtLeast(0L) + " minute pehle"
+                say("Inbox mein " + snapshot.unread + " unread hain" + latest + ". " + age + ".")
+            }
+        }
     }
 
     // Opens the email app with a draft for the user to review.

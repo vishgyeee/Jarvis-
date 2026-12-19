@@ -14,6 +14,7 @@ object SettingsCatalog {
         CONVERSATION("conversation", "CONVERSATION & TONE", listOf("personality", "tone", "emotion", "context", "memory")),
         LEARNING("learning", "LEARNING", listOf("feedback", "learning", "ratings", "thumbs", "reset")),
         SECURITY("security", "SECURITY", listOf("lock", "pin", "voice auth", "permission", "app control", "security")),
+        GMAIL("gmail", "GMAIL", listOf("gmail", "email", "inbox", "mail", "google", "oauth")),
         AI("ai", "AI MODEL", listOf(
             "ai", "model", "provider", "claude", "gemini", "openrouter", "api",
             "task", "temperature", "tokens", "cost", "usage", "fallback"
@@ -61,6 +62,11 @@ object SettingsCatalog {
 
     const val AI_STATUS = "ai_status"
     const val AI_TEST = "ai_test"
+    const val GMAIL_SETUP = "gmail_setup"
+    const val GMAIL_STATUS = "gmail_status"
+    const val GMAIL_SYNC = "gmail_sync"
+    const val GMAIL_DISCONNECT = "gmail_disconnect"
+
     const val AI_TASKS = "ai_tasks"
     const val AI_FALLBACK = "ai_fallback"
     const val AI_USAGE = "ai_usage"
@@ -120,6 +126,11 @@ object SettingsCatalog {
         Entry(VOICE_AUTH, Section.SECURITY, "Voice authentication", "Sensitive actions ke liye passphrase", Kind.TOGGLE),
         Entry(PERMISSIONS, Section.SECURITY, "Permission manager", "Mic, contacts, calendar, accessibility, overlay", Kind.ACTION),
         Entry(APP_CONTROL, Section.SECURITY, "Per-app control list", "Kaun sa app Jarvis chala sakta hai", Kind.ACTION),
+
+        Entry(GMAIL_SETUP, Section.GMAIL, "Gmail connect (client ID + OAuth)", "Aapka apna Google Cloud project", Kind.ACTION),
+        Entry(GMAIL_STATUS, Section.GMAIL, "Gmail status", "Account, unread, last sync", Kind.INFO),
+        Entry(GMAIL_SYNC, Section.GMAIL, "Sync inbox now", "Unread count + latest subjects", Kind.ACTION),
+        Entry(GMAIL_DISCONNECT, Section.GMAIL, "Disconnect Gmail", "Tokens phone se delete", Kind.ACTION),
 
         Entry(ACTIVITY_LOG, Section.PRIVACY, "Activity log", "Local event labels", Kind.ACTION),
         Entry(LOG_EXPORT, Section.PRIVACY, "Export activity log", "Clipboard mein copy karo", Kind.ACTION),

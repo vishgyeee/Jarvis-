@@ -264,19 +264,40 @@ class DashboardActivity : Activity() {
     private fun emailWidget(): LinearLayout {
         val context = this
         val card = widgetCard("EMAIL / GMAIL")
-        card.addView(JarvisUi.body(context,
-            "Filhaal: Gmail inbox padhne ke liye Google OAuth (Step 5) chahiye — bina aapke client ID ke " +
-                "main emails nahi padh sakta, isliye yahan jhoothi unread list nahi dikhata. Abhi Gmail " +
-                "kholne aur draft bhejne ki suvidha hai."
-        ))
-        card.addView(JarvisUi.plainButton(context, "Gmail kholo") {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mail.google.com/mail/u/0/#inbox")))
-            } catch (_: Exception) {
-                JarvisUi.toast(context, "Gmail app ya browser nahi mila.")
-            }
+        val snapshot = GmailAuth.snapshot(context)
+        card.addView(JarvisUi.body(context, when {
+            !snapshot.clientIdSaved ->
+                "Gmail connect nahi hai. Aapke apne Google Cloud OAuth client ID se connect hota hai — " +
+                    "bina uske main emails nahi padh sakta, isliye yahan jhoothi unread list nahi dikhata."
+            !snapshot.connected ->
+                "Client ID saved hai. Gmail connect karke OAuth consent do, phir unread yahan dikhega."
+            else ->
+                "Unread: " + snapshot.unread + " • " +
+                    (snapshot.account.ifBlank { "connected" }) +
+                    (if (snapshot.latest.isEmpty()) "" else "\n" + snapshot.latest.joinToString("\n"))
+        }))
+        card.addView(JarvisUi.plainButton(
+            context,
+            if (snapshot.connected) "GMAIL SCREEN" else "GMAIL SETUP"
+        ) {
+            startActivity(Intent(context, GmailActivity::class.java))
         })
+        if (snapshot.connected) {
+            card.addView(JarvisUi.plainButton(context, "SYNC NOW") { syncGmailWidget() })
+        }
         return card
+    }
+
+    private fun syncGmailWidget() {
+        JarvisUi.toast(this, "Inbox sync ho rahi hai…")
+        Thread {
+            try {
+                GmailClient.sync(this)
+                runOnUiThread { rebuildWidgets() }
+            } catch (error: Exception) {
+                runOnUiThread { JarvisUi.toast(this, error.message ?: "Sync fail ho gaya.") }
+            }
+        }.start()
     }
 
     private fun weatherWidget(): LinearLayout {

@@ -7,7 +7,7 @@ enable it and add your own provider key.
 The app is built as a single debug-installable APK (see [Build](#build)).
 
 > Status: functional prototype. Everything below exists in code, and CI builds a debug APK and runs the
-> unit tests (latest verified run is recorded in the roadmap; 286 unit tests). Device behaviour — voice, notifications, accessibility, reboot recovery,
+> unit tests (latest verified run is recorded in the roadmap; 308 unit tests). Device behaviour — voice, notifications, accessibility, reboot recovery,
 > live provider calls — still needs testing on a real phone. The roadmap documents the honest state of
 > each feature.
 
@@ -157,6 +157,28 @@ request to `main`, then uploads the **Jarvis-APK** artifact (and the test report
 - **Data controls** — export the activity log to the clipboard, and clear local memory + chat history
   + feedback ratings from Settings without touching API keys.
 
+## Gmail (2026-12-19 pass)
+
+- **Your own Google Cloud project** — `GmailPolicy` builds an OAuth 2.0 + PKCE consent URL from a
+  client ID you paste in (Android/Desktop public client, no client secret). Redirect URI:
+  `com.jarvis.app://oauth2redirect` (must be registered in that project).
+- **Scopes are minimal** — `gmail.readonly` for the inbox and `gmail.compose` for sending. Nothing
+  about attachments, labels editing or mailbox management is requested.
+- **Tokens stay on the phone** — EncryptedSharedPreferences; access tokens refresh automatically
+  with a 60 second safety margin, and only one retry happens on a 401.
+- **Sending needs a human** — compose → review dialog (To/Subject/body) → one-time approval token →
+  send. Emergency stop, missing consent or an unsolved voice-auth gate all block the send.
+- **Voice + dashboard** — "inbox check" reports the cached unread count and latest subjects,
+  "gmail kholo" opens the Gmail screen, and the dashboard email widget shows real unread numbers
+  once connected (never a fake list).
+
+Honest limits: this module cannot be verified without your own client ID — the OAuth round trip,
+token refresh and send call are untested against Google. Inbox preview shows the latest messages
+only (no attachments, labels or search UI), and the redirect URI must match the one registered in
+your Google Cloud project, otherwise Google returns `redirect_uri_mismatch`.
+
+---
+
 ## AI model settings (2026-12-19 pass)
 
 - **A model per task** — chat, analysis, engineering, simulation and research each get their own
@@ -218,6 +240,7 @@ is only as valid as the provider's current catalogue.
 | `AppControlPolicy.kt`, `AppControlStore.kt`, `AppControlActivity.kt`, `PermissionManagerActivity.kt` | Per-app allow-list (banking blocked) and permission manager |
 | `AiTaskPolicy.kt`, `AiModelPolicy.kt`, `AiModelStore.kt`, `AiRouter.kt` | Per-task model/temperature/token rules, storage and provider routing with fallback |
 | `AiUsage.kt`, `AiUsageParser.kt`, `AiPricing.kt`, `AiExplain.kt`, `AiSettingsActivity.kt` | Token/cost maths, provider usage parsing, example prices, "explain with AI" block, settings screen |
+| `GmailPolicy.kt`, `GmailParser.kt`, `GmailAuth.kt`, `GmailClient.kt`, `GmailActivity.kt` | OAuth/PKCE rules, Gmail JSON + RFC 822 building, encrypted token storage, REST client, connect/inbox/send screen |
 | `AnalysisEngine.kt`, `EngineeringAssistant.kt`, `ScenarioSimulator.kt`, `InputParsing.kt` | Pure analysis/prediction, engineering formulae, what-if simulations, input validation |
 | `ConversationManager.kt`, `Personality.kt` | Small talk + follow-up context, personality profiles |
 | `LanguagePolicy.kt`, `EmotionEngine.kt`, `VoicePicker.kt`, `BatteryGuard.kt`, `WakePhrase.kt` | Hindi/English/Hinglish routing, text emotion → tone, TTS voice selection, battery-aware listening, wake-phrase parsing |
@@ -231,14 +254,15 @@ is only as valid as the provider's current catalogue.
 gradle testDebugUnitTest
 ```
 
-286 unit tests cover the pure safety/planning logic (`AdvancedFeatureEngineTest`, `ResearchRepositoryTest`),
+308 unit tests cover the pure safety/planning logic (`AdvancedFeatureEngineTest`, `ResearchRepositoryTest`),
 the calculator, the shared persona prompt, provider model validation and request/response handling
 (`AiClientTest` uses a real `org.json` implementation on the JVM), plus the new engines:
 `AnalysisEngineTest`, `EngineeringAssistantTest`, `ScenarioSimulatorTest`, `ConversationManagerTest`,
 `PersonalityTest`, `FeedbackPolicyTest`, `InputParsingTest`, `LanguagePolicyTest`, `EmotionEngineTest`,
 `VoicePickerTest`, `BatteryGuardTest`, `WakePhraseTest`, `DashboardWidgetsTest` and
 `DashboardVoiceTest`, `SettingsCatalogTest`, `SettingsBackupTest`, `AppLockPolicyTest`, `VoiceAuthPolicyTest`, `AppControlPolicyTest`, `AiTaskPolicyTest`,
-`AiModelPolicyTest`, `AiPricingTest`, `AiUsageTest`, `AiUsageParserTest` and `AiRouterTest`.
+`AiModelPolicyTest`, `AiPricingTest`, `AiUsageTest`, `AiUsageParserTest`, `AiRouterTest`,
+`GmailPolicyTest` and `GmailParserTest`.
 
 Not covered by automated tests: anything that needs a device — speech recognition, TTS, notifications,
 reboot recovery, accessibility behaviour, and real provider calls.

@@ -84,6 +84,21 @@
         <activity
             android:name=".AiSettingsActivity"
             android:exported="false" />
+        <!-- Exported because the OAuth redirect comes back from the browser.
+             The state parameter is validated before any code is exchanged. -->
+        <activity
+            android:name=".GmailActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="com.jarvis.app"
+                    android:host="oauth2redirect" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".MainActivity"
             android:exported="true">
