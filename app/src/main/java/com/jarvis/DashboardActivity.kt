@@ -123,6 +123,17 @@ class DashboardActivity : Activity() {
             if (stopped) "Emergency stop active" else "Approval gate ready"
         ))
 
+        // Voice language, chosen voice and battery-aware listening state.
+        val mode = LanguagePolicy.fromIndex(AppSettings.languageMode(context))
+        val voice = AppSettings.voiceName(context)
+        val battery = batteryAdvice()
+        statsRow.addView(JarvisUi.gap(context, 8))
+        statsRow.addView(JarvisUi.statCard(
+            context, "VOICE", mode.label + " • " + battery.state.label,
+            "Voice: " + voice.ifBlank { "auto (" + VoicePicker.Gender.entries[AppSettings.voiceGender(context)].label + ")" } +
+                "\n" + battery.message
+        ))
+
         feedbackPanel.removeAllViews()
         val feedbackCard = JarvisUi.panel(context)
         feedbackCard.addView(JarvisUi.body(context,
@@ -148,5 +159,20 @@ class DashboardActivity : Activity() {
         } else {
             log.takeLast(6).joinToString("\n")
         }
+    }
+
+    private fun batteryAdvice(): BatteryGuard.Advice {
+        val manager = getSystemService(android.os.BatteryManager::class.java)
+        val percent = try {
+            manager?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+        } catch (_: Exception) {
+            -1
+        }
+        val charging = try {
+            manager?.isCharging() ?: false
+        } catch (_: Exception) {
+            false
+        }
+        return BatteryGuard.advise(percent, charging, AppSettings.isBatterySaverEnabled(this))
     }
 }

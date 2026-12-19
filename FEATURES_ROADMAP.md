@@ -177,7 +177,7 @@ The eleven items requested in this pass, with the honest boundary of each:
 | 3D buttons & animations | Implemented in code (honest) | `Jarvis3DButton`: gradient face, rim light, ground shadow, press-depth and pulse animation | 2D vector drawing; no physics engine. `Jarvis3DStyle` still styles framework widgets. |
 | Modern Jarvis dashboard | Implemented in code | `DashboardActivity`: radar hero, 4 status cards, quick actions, feedback summary, recent activity | Data shown is real local state (memory count, feedback %, consent, kill switch, activity log); no fake metrics. |
 
-Verification for this pass: `150` JVM unit tests pass locally (0 failures, 0 compile errors) using the
+Verification for this pass: `187` JVM unit tests pass locally (0 failures, 0 compile errors) using the
 same Kotlin/Android stub harness, and the GitHub Actions run for the push records the CI result below.
 Device verification (touch animation feel, radar frame rate, TTS/voice small talk, real provider calls)
 is still pending and must be done on a phone before calling any of this release-ready.
@@ -187,3 +187,28 @@ CI for this pass: run [50489921870](https://github.com/vishgyeee/Jarvis-/actions
 (run 50489718941) failed in the unit-test step; its raw log could not be downloaded from the runner
 network, so the workflow now prints failures as an annotation, and the unchanged code passed on the
 next push. CI green still says nothing about device behaviour.
+
+
+### Voice feature pass — 2026-12-19 (13 requested items)
+
+All 13 items requested for the voice assistant, with the honest boundary of each:
+
+| Requested item | Status | What exists in code | Boundary / honest limit |
+|---|---|---|---|
+| Voice Assistant (voice control) | Implemented in code | Push-to-talk chat mic + background wake-phrase service, both routed through `CommandEngine` then the AI | Device microphone/recogniser behaviour still unverified |
+| Hindi Voice Support | Implemented in code | `hi-IN` recognition + Hindi TTS language, Hindi greeting/small talk | Hinglish words inside Hindi recognition vary by phone |
+| English Voice Support | Implemented in code | `en-IN` recognition + English TTS language | — |
+| Hinglish Voice Support | Implemented in code | `LanguagePolicy` Hinglish mode: `hi-IN` recognition, sentence-wise Hindi/English TTS (`script()`) | Recognition engines do not have a true Hinglish model; tone may switch between engines |
+| Voice se Chat aur Typing | Implemented in code | Recognised speech fills the chat box (`chatInputRef`) and runs the same command/AI route; typed input unchanged | — |
+| Natural Human Voice Reply | Implemented in code | Device TTS voices, speech rate, pitch and a preview button | "Natural" is as good as the installed TTS voice; `VoicePicker` cannot add voices |
+| Male / Female Voice Selection | Implemented in code (guessed) | `VoicePicker.guessGender` from voice names + offline/quality scoring | Android exposes **no** gender field, so this is a heuristic; custom picker always wins |
+| Custom Voice Selection | Implemented in code | Full installed voice list in Settings → tap to select, saved encrypted, preview | Engines with opaque names give no gender hint |
+| Jarvis Wake Word Activation | Implemented in code | `WakePhrase` variants (`jarvis`, `hey/ok jarvis`, `जार्विस`, `ओके जार्विस`) | It is a speech-recognition wake phrase, not a low-power wake-word chip |
+| Always Listening Mode | Implemented in code | Toggle starts the foreground listening service; auto-restarts after errors | Costs battery; Android may limit background mic on some builds |
+| Background Operation | Implemented in code | Foreground service + notification with Stop, resumes after boot only when started manually | Force-stop by the OS/user stops it |
+| Low Battery Background Optimization | Implemented in code | `BatteryGuard`: charging = full speed, ≤20% = 2× delay, ≤10% = service stops itself; toggle in Settings | Thresholds are fixed constants, not per-phone tuned |
+| Human Emotion Detection | Implemented in code (text only) | `EmotionEngine` classifies happy/excited/sad/angry/stressed from words, caps and punctuation and adds a tone instruction to the prompt + an empathetic opener | **Voice tone, loudness and face are not analysed** — the recogniser returns text only. No medical inference |
+
+New pure units are covered by `LanguagePolicyTest`, `EmotionEngineTest`, `VoicePickerTest`,
+`BatteryGuardTest` and `WakePhraseTest` (37 tests), bringing the suite to **187 passing tests** locally.
+CI result for this pass is recorded in the commit that follows the workflow run.

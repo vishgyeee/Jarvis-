@@ -7,7 +7,7 @@ enable it and add your own provider key.
 The app is built as a single debug-installable APK (see [Build](#build)).
 
 > Status: functional prototype. Everything below exists in code, and CI builds a debug APK and runs the
-> unit tests (latest verified run 50489921870, 150 unit tests). Device behaviour — voice, notifications, accessibility, reboot recovery,
+> unit tests (latest verified run for this voice pass is recorded in the roadmap). Device behaviour — voice, notifications, accessibility, reboot recovery,
 > live provider calls — still needs testing on a real phone. The roadmap documents the honest state of
 > each feature.
 
@@ -16,8 +16,17 @@ The app is built as a single debug-installable APK (see [Build](#build)).
 ## What it does
 
 ### Voice
-- Push-to-talk via Android `SpeechRecognizer`, with Hindi / English selection.
+- Push-to-talk via Android `SpeechRecognizer`, with **Hindi / English / Hinglish** modes.
+- Hinglish mode: recognition uses `hi-IN` (best effort for romanised Hindi) and spoken replies are
+  split sentence by sentence, each read with the matching Hindi or English engine.
+- Spoken replies can use **any installed TTS voice**: male/female preference (guessed from the voice
+  name, Android exposes no gender field), a custom voice picker, pitch control and a preview button.
+- Voice dictation also **fills the chat box**, so the recognised sentence can be edited before sending.
+- Emotion-aware tone: words/capitalisation/punctuation are classified (happy, sad, angry, stressed)
+  and only the reply *tone* changes. Voice pitch is never analysed — the recogniser returns text only.
 - Optional **background listening** foreground service: say “Jarvis …” followed by a command.
+  Wake variants include `hey/ok jarvis` and `जार्विस`.
+- Battery-aware listening: full speed while charging, slower below 20%, stopped at 10% (toggleable).
 - Interruption words: `ruko`, `रुको`, `stop`.
 - Free-form questions are answered by the selected cloud AI — from the chat box **and** from the
   background voice service.
@@ -150,6 +159,7 @@ request to `main`, then uploads the **Jarvis-APK** artifact (and the test report
 | `DashboardActivity.kt`, `JarvisRadarView.kt`, `Jarvis3DButton.kt`, `JarvisUi.kt` | Control deck, animated hero, Canvas 3D-styled buttons, shared screen kit |
 | `AnalysisEngine.kt`, `EngineeringAssistant.kt`, `ScenarioSimulator.kt`, `InputParsing.kt` | Pure analysis/prediction, engineering formulae, what-if simulations, input validation |
 | `ConversationManager.kt`, `Personality.kt` | Small talk + follow-up context, personality profiles |
+| `LanguagePolicy.kt`, `EmotionEngine.kt`, `VoicePicker.kt`, `BatteryGuard.kt`, `WakePhrase.kt` | Hindi/English/Hinglish routing, text emotion → tone, TTS voice selection, battery-aware listening, wake-phrase parsing |
 | `FeedbackPolicy.kt`, `FeedbackStore.kt`, `AppSettings.kt` | Local thumbs feedback learning and typed feature settings |
 
 ---
@@ -160,11 +170,12 @@ request to `main`, then uploads the **Jarvis-APK** artifact (and the test report
 gradle testDebugUnitTest
 ```
 
-150 unit tests cover the pure safety/planning logic (`AdvancedFeatureEngineTest`, `ResearchRepositoryTest`),
+187 unit tests cover the pure safety/planning logic (`AdvancedFeatureEngineTest`, `ResearchRepositoryTest`),
 the calculator, the shared persona prompt, provider model validation and request/response handling
 (`AiClientTest` uses a real `org.json` implementation on the JVM), plus the new engines:
 `AnalysisEngineTest`, `EngineeringAssistantTest`, `ScenarioSimulatorTest`, `ConversationManagerTest`,
-`PersonalityTest`, `FeedbackPolicyTest` and `InputParsingTest`.
+`PersonalityTest`, `FeedbackPolicyTest`, `InputParsingTest`, `LanguagePolicyTest`, `EmotionEngineTest`,
+`VoicePickerTest`, `BatteryGuardTest` and `WakePhraseTest`.
 
 Not covered by automated tests: anything that needs a device — speech recognition, TTS, notifications,
 reboot recovery, accessibility behaviour, and real provider calls.

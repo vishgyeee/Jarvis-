@@ -30,7 +30,12 @@ object AiClient {
         .build()
 
     /** Blocking chat call used by the foreground voice service (never call on the main thread). */
-    fun ask(context: Context, question: String, history: List<Message> = emptyList()): String {
+    fun ask(
+        context: Context,
+        question: String,
+        history: List<Message> = emptyList(),
+        guidance: String? = null
+    ): String {
         val clean = question.trim()
         require(clean.isNotBlank()) { "Question is empty." }
         if (SafetyCenter.isKillSwitchActive(context)) {
@@ -45,7 +50,7 @@ object AiClient {
         val body = buildRequestBody(
             provider = provider,
             model = model,
-            systemPrompt = AssistantPersona.systemPrompt(context),
+            systemPrompt = AssistantPersona.systemPrompt(context, guidance),
             messages = messages,
             maxTokens = 500
         )

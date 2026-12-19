@@ -66,6 +66,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val client = OkHttpClient()
     private val history = JSONArray()
     private var hindi = true
+    private var languageMode = 0
+    private var chatInputRef: EditText? = null
     private var responseStyle = 0 // 0 = balanced, 1 = concise, 2 = detailed
     private var speechRate = 1.0f
     private var lastQuestion: String? = null
@@ -83,6 +85,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         includeLongTermMemory = prefs.getBoolean("include_long_term_memory_in_cloud", false)
         allowCloudAi = SafetyCenter.isCloudAiAllowed(this)
         hindi = prefs.getBoolean("hindi", true)
+        languageMode = AppSettings.languageMode(this)
         responseStyle = prefs.getInt("response_style", 0).coerceIn(0, 2)
         speechRate = prefs.getFloat("speech_rate", 1.0f).coerceIn(0.75f, 1.25f)
         if (saveMemory) {
@@ -277,6 +280,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
         }
+        chatInputRef = chatInput
         root.addView(chatInput)
         root.addView(sendTextButton)
 
@@ -298,13 +302,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(scroll, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         val languageButton = Button(this).apply {
-            text = if (hindi) "Bhasha: Hindi" else "Language: English"
+            text = languageButtonLabel()
             setOnClickListener {
-                hindi = !hindi
-                prefs.edit().putBoolean("hindi", hindi).apply()
+                languageMode = (languageMode + 1) % LanguagePolicy.COUNT
+                AppSettings.setLanguageMode(this@MainActivity, languageMode)
+                hindi = languageMode != LanguagePolicy.indexOf(LanguagePolicy.Mode.ENGLISH)
                 if (ttsReady) applyTtsLanguage()
-                text = if (hindi) "Bhasha: Hindi" else "Language: English"
-                statusView.text = if (hindi) "Ab Hindi speech recognition chalu hai." else "English speech recognition is now active."
+                text = languageButtonLabel()
+                statusView.text = languageButtonLabel() + "\n" +
+                    LanguagePolicy.hint(LanguagePolicy.fromIndex(languageMode))
             }
         }
 
@@ -510,6 +516,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         Jarvis3DStyle.apply(settingsPanel)
+        val voiceSettingsButton = Button(this).apply {
+            text = "🎙  VOICE & EMOTION SETTINGS"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+            }
+        }
+        root.addView(voiceSettingsButton)
         val dashboardButton = Button(this).apply {
             text = "🛰  CONTROL DECK — 3D DASHBOARD"
             setOnClickListener {
@@ -786,7 +799,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (hindi) "hi-IN" else "en-IN")
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE,
+                LanguagePolicy.recognitionTag(LanguagePolicy.fromIndex(languageMode))
+            )
         }
         statusView.text = "Sun raha hoon..."
         recognizer?.startListening(intent)
@@ -848,6 +864,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     statusView.text = "Theek hai, bolna rok diya."
                 } else {
                     statusView.text = "Aap: $text"
+                    // Voice se typing: the recognised sentence lands in the chat box and can be edited.
+                    chatInputRef?.let { field ->
+                        field.setText(text)
+                        field.setSelection(field.text?.length ?: 0)
+                    }
                     handleOrAsk(text)
                 }
             }
@@ -875,7 +896,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             )
             statusView.text = statusView.text.toString() + "\n\nJarvis: " + reply
             if (AppSettings.isTtsEnabled(this)) {
-                tts?.speak(spoken(reply), TextToSpeech.QUEUE_FLUSH, null, "jarvis")
+                speakOut(reply)
             }
             return
         }
@@ -922,7 +943,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val reply = "Boss, " + providerName() + " ki API key nahi hai. Settings mein key daalo, " +
                 "phir main har sawal ka jawab de paunga. Hisaab aur phone commands bina internet ke bhi chalte hain."
             statusView.text = statusView.text.toString() + "\n\nJarvis: " + reply
-            tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
+            speakOut(reply)
             return
         }
         statusView.text = statusView.text.toString() + "\n\nJarvis soch raha hai..."
@@ -942,11 +963,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         while (history.length() > AiClient.MAX_HISTORY_MESSAGES) history.remove(0)
         saveHistory()
 
+        val reading = if (AppSettings.isEmotionDetectionEnabled(this)) EmotionEngine.read(userText)
+        else null
+        val guidance = reading?.takeIf { it.emotion != EmotionEngine.Emotion.NEUTRAL }?.toneInstruction
+        if (reading != null && reading.emotion != EmotionEngine.Emotion.NEUTRAL) {
+            statusView.text = statusView.text.toString() + "\nTone: " +
+                reading.emotion.label + " (" + reading.confidencePercent + "%) — " + reading.cue
+        }
         val model = AiProviders.model(this, usedProvider)
         val body = AiClient.buildRequestBody(
             provider = usedProvider,
             model = model,
-            systemPrompt = AssistantPersona.systemPrompt(this),
+            systemPrompt = AssistantPersona.systemPrompt(this, guidance),
             messages = chatMessages(),
             maxTokens = 500
         )
@@ -982,7 +1010,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         statusView.text = statusView.text.toString() + "\n\nJarvis: " + reply
         lastAnswer = reply
         if (AppSettings.isTtsEnabled(this)) {
-            tts?.speak(spoken(reply), TextToSpeech.QUEUE_FLUSH, null, "jarvis")
+            speakOut(reply)
         }
     }
 
@@ -1010,14 +1038,61 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         return messages
     }
 
+    private fun languageButtonLabel(): String =
+        "Bhasha: " + LanguagePolicy.fromIndex(languageMode).label
+
     private fun applyTtsLanguage() {
-        val language = if (hindi) Locale("hi", "IN") else Locale("en", "IN")
-        val result = tts?.setLanguage(language)
+        val engine = tts ?: return
+        val mode = LanguagePolicy.fromIndex(AppSettings.languageMode(this))
+        val language = if (mode == LanguagePolicy.Mode.ENGLISH) Locale("en", "IN") else Locale("hi", "IN")
+        val result = engine.setLanguage(language)
         if (result == TextToSpeech.LANG_MISSING_DATA ||
             result == TextToSpeech.LANG_NOT_SUPPORTED) {
-            tts?.setLanguage(Locale.US)
+            engine.setLanguage(Locale.US)
         }
-        tts?.setSpeechRate(speechRate)
+        // A custom voice chosen in settings wins over the language default.
+        val savedName = AppSettings.voiceName(this)
+        if (savedName.isNotBlank()) {
+            try {
+                engine.voices.firstOrNull { it.name.equals(savedName, ignoreCase = true) }
+                    ?.let { engine.setVoice(it) }
+            } catch (_: Exception) {
+                // Some engines throw when voice data is still loading; the default voice is fine.
+            }
+        }
+        engine.setSpeechRate(speechRate)
+        engine.setPitch(AppSettings.voicePitch(this))
+    }
+
+    private fun localeFor(tag: String): Locale =
+        if (tag.lowercase(Locale.ROOT).startsWith("en")) Locale("en", "IN") else Locale("hi", "IN")
+
+    /**
+     * Speaks a reply sentence by sentence so Hinglish answers use the Hindi engine for Hindi
+     * sentences and the English engine for English ones.
+     */
+    private fun speakOut(text: String) {
+        val engine = tts ?: return
+        if (!ttsReady || !AppSettings.isTtsEnabled(this)) return
+        val mode = LanguagePolicy.fromIndex(AppSettings.languageMode(this))
+        val parts = LanguagePolicy.script(spoken(text), mode)
+        if (parts.isEmpty()) return
+        engine.setPitch(AppSettings.voicePitch(this))
+        var first = true
+        for (part in parts) {
+            val result = engine.setLanguage(localeFor(part.languageTag))
+            if (result == TextToSpeech.LANG_MISSING_DATA ||
+                result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                engine.setLanguage(Locale.US)
+            }
+            engine.speak(
+                part.text,
+                if (first) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
+                null,
+                "jarvis"
+            )
+            first = false
+        }
     }
 
     override fun onInit(status: Int) {

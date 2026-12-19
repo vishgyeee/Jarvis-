@@ -14,7 +14,7 @@ import org.json.JSONArray
 object AssistantPersona {
     const val MAX_FACTS_IN_PROMPT = 20
 
-    fun systemPrompt(context: Context): String {
+    fun systemPrompt(context: Context, extraGuidance: String? = null): String {
         val prefs = EncryptedSharedPreferences.create(
             context,
             "jarvis_secure",
@@ -32,14 +32,15 @@ object AssistantPersona {
         } else {
             null
         }
-        return compose(style, facts, personality, preference)
+        return compose(style, facts, personality, preference, extraGuidance)
     }
 
     internal fun compose(
         style: Int,
         savedFacts: List<String>,
         personality: Personality.Profile = Personality.Profile.FRIENDLY,
-        preferenceLine: String? = null
+        preferenceLine: String? = null,
+        extraGuidance: String? = null
     ): String {
         val boundedFacts = savedFacts.takeLast(MAX_FACTS_IN_PROMPT)
         val memoryContext = if (boundedFacts.isEmpty()) "" else
@@ -54,6 +55,7 @@ object AssistantPersona {
             "Never claim to have sent messages, made calls, paid money or changed device settings unless the app confirmed it. " +
             Personality.instruction(personality) + " " +
             (preferenceLine?.take(240)?.let { it + " " } ?: "") +
+            (extraGuidance?.take(240)?.let { it + " " } ?: "") +
             memoryContext + styleInstruction(style) + " Emoji aur markdown ka istemal mat karo."
     }
 
