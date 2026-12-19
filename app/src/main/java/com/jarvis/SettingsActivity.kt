@@ -1,214 +1,375 @@
 package com.jarvis
 
 import android.app.Activity
-import android.graphics.Color
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
+import android.text.InputType
+import android.view.ViewGroup
 import android.widget.CheckBox
-import android.widget.TextView
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import java.util.Locale
 
 /**
- * Complete feature settings. Safety-critical switches (cloud AI consent, kill switch) stay on
- * the main screen; this screen shows their state and only manages convenience preferences.
+ * One central, searchable settings screen.
+ *
+ * Rows come from [SettingsCatalog] as data; this Activity only renders them and maps each id to an
+ * existing [AppSettings] getter/setter, so every change applies immediately (no restart).
+ * Backup export/import uses the allow-list in [SettingsBackup] — API keys and private data are
+ * never part of a backup.
  */
 class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
 
-    private lateinit var personalityButton: Jarvis3DButton
-    private lateinit var personalityHint: TextView
-    private lateinit var feedbackSummary: TextView
-    private lateinit var languageButton: Jarvis3DButton
-    private lateinit var genderButton: Jarvis3DButton
-    private lateinit var voiceButton: Jarvis3DButton
-    private lateinit var pitchButton: Jarvis3DButton
-    private lateinit var voiceStatus: TextView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private lateinit var searchField: EditText
+    private lateinit var listBox: LinearLayout
+    private var query: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         JarvisUi.applyTheme(AppSettings.isDarkTheme(this))
-        val context = this
-        val animations = AppSettings.areAnimationsEnabled(context)
         tts = TextToSpeech(this, this)
+        val context = this
         val column = JarvisUi.column(context)
 
-        column.addView(JarvisUi.title(context, "FEATURE SETTINGS"))
-        column.addView(JarvisUi.caption(context, "PERSONALITY  •  LEARNING  •  UI"))
+        column.addView(JarvisUi.title(context, "SETTINGS"))
+        column.addView(JarvisUi.caption(context, "EVERY MODULE  •  SEARCH  •  BACKUP"))
 
-        column.addView(JarvisUi.heading(context, "PERSONALITY / HUMAN-LIKE BEHAVIOUR"))
-        personalityHint = JarvisUi.body(context, "")
-        personalityButton = JarvisUi.actionButton(
-            context, personalityLabel(), personalityHintText(), AC, animations
-        ) {
-            val next = (AppSettings.personalityIndex(context) + 1) % Personality.COUNT
-            AppSettings.setPersonalityIndex(context, next)
-            personalityButton.setLabel(personalityLabel(), personalityHintText())
-            personalityHint.text = personalityHintText()
-            JarvisUi.toast(context, "Personality: " + Personality.fromIndex(next).label)
+        searchField = JarvisUi.field(context, "Search settings (voice, backup, theme...)").apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: android.text.Editable?) {
+                    query = s?.toString().orEmpty()
+                    renderList()
+                }
+            })
         }
-        column.addView(personalityButton)
-        personalityHint.text = personalityHintText()
-        column.addView(personalityHint)
+        column.addView(searchField)
 
-        column.addView(JarvisUi.heading(context, "VOICE: HINDI / ENGLISH / HINGLISH"))
-        languageButton = JarvisUi.actionButton(context, languageLabel(), LanguagePolicy.hint(
-            LanguagePolicy.fromIndex(AppSettings.languageMode(context))
-        ), AC, animations) {
-            AppSettings.setLanguageMode(context, (AppSettings.languageMode(context) + 1) % LanguagePolicy.COUNT)
-            languageButton.setLabel(
-                languageLabel(),
-                LanguagePolicy.hint(LanguagePolicy.fromIndex(AppSettings.languageMode(context)))
-            )
-            applyVoice()
-            voiceStatus.text = voiceStatusText()
-        }
-        column.addView(languageButton)
-
-        genderButton = JarvisUi.actionButton(context, genderLabel(), "Device voices se best match", AC, animations) {
-            val next = (AppSettings.voiceGender(context) + 1) % 3
-            AppSettings.setVoiceGender(context, next)
-            val picked = VoicePicker.choose(
-                voiceInfos(), VoicePicker.Gender.entries[next], localePrefix()
-            )
-            if (picked == null) {
-                JarvisUi.toast(context, "Is gender ka installed voice nahi mila — custom list try karo.")
-            } else {
-                AppSettings.setVoiceName(context, picked.name)
-                applyVoice()
-                JarvisUi.toast(context, "Voice set: " + picked.name)
-            }
-            genderButton.setLabel(genderLabel(), picked?.let { VoicePicker.label(it) } ?: "koi match nahi")
-            voiceStatus.text = voiceStatusText()
-        }
-        column.addView(genderButton)
-
-        voiceButton = JarvisUi.actionButton(context, voiceLabel(), "Installed voices ki list", AC, animations) {
-            chooseCustomVoice()
-        }
-        column.addView(voiceButton)
-
-        pitchButton = JarvisUi.actionButton(context, pitchLabel(), "Awaaz ki motai (pitch)", AC, animations) {
-            val next = when {
-                AppSettings.voicePitch(context) < 0.95f -> 1.0f
-                AppSettings.voicePitch(context) < 1.05f -> 1.15f
-                else -> 0.85f
-            }
-            AppSettings.setVoicePitch(context, next)
-            pitchButton.setLabel(pitchLabel(), "Awaaz ki motai (pitch)")
-            applyVoice()
-            previewVoice()
-        }
-        column.addView(pitchButton)
-        column.addView(JarvisUi.plainButton(context, "Voice sun kar dekho (preview)") { previewVoice() })
-        column.addView(JarvisUi.plainButton(context, "Voice selection reset (auto)") {
-            AppSettings.setVoiceName(context, "")
-            AppSettings.setVoiceGender(context, 0)
-            genderButton.setLabel(genderLabel(), "Best available voice")
-            applyVoice()
-            voiceStatus.text = voiceStatusText()
-        })
-        voiceStatus = JarvisUi.body(context, "")
-        column.addView(voiceStatus)
-        voiceStatus.text = voiceStatusText()
-
-        column.addView(JarvisUi.heading(context, "EMOTION & BATTERY"))
-        column.addView(toggle(
-            "Emotion-aware tone (sirf text se andaza, awaaz ka tone nahi)",
-            AppSettings.isEmotionDetectionEnabled(context)
-        ) { on -> AppSettings.setEmotionDetectionEnabled(context, on) })
-        column.addView(toggle(
-            "Low battery background optimization (20% se dheema, 10% par band)",
-            AppSettings.isBatterySaverEnabled(context)
-        ) { on -> AppSettings.setBatterySaverEnabled(context, on) })
-
-        column.addView(JarvisUi.heading(context, "FEATURES"))
-        column.addView(toggle("Feedback learning (local thumbs)", AppSettings.isFeedbackEnabled(context)) { on ->
-            AppSettings.setFeedbackEnabled(context, on)
-            feedbackSummary.text = feedbackSummaryText()
-        })
-        column.addView(toggle("Speak answers aloud (TTS)", AppSettings.isTtsEnabled(context)) { on ->
-            AppSettings.setTtsEnabled(context, on)
-            JarvisUi.toast(context, if (on) "Jarvis bol kar jawab dega." else "Sirf text mein jawab aayega.")
-        })
-        column.addView(toggle("Conversation context for follow-ups", AppSettings.isConversationContextEnabled(context)) { on ->
-            AppSettings.setConversationContextEnabled(context, on)
-        })
-        column.addView(toggle("Dashboard animations (radar, 3D pulse)", AppSettings.areAnimationsEnabled(context)) { on ->
-            AppSettings.setAnimationsEnabled(context, on)
-            JarvisUi.toast(context, "Dashboard par asar agle khulne par dikhega.")
-        })
-        column.addView(toggle("Proactive greeting on dashboard", AppSettings.isGreetingEnabled(context)) { on ->
-            AppSettings.setGreetingEnabled(context, on)
-        })
-
-        column.addView(JarvisUi.heading(context, "FEEDBACK LEARNING"))
-        feedbackSummary = JarvisUi.body(context, feedbackSummaryText())
-        column.addView(JarvisUi.panel(context).apply { addView(feedbackSummary) })
-        column.addView(JarvisUi.plainButton(context, "Feedback data clear karo") {
-            FeedbackStore.clear(context)
-            feedbackSummary.text = feedbackSummaryText()
-            JarvisUi.toast(context, "Feedback data clear ho gaya.")
-        })
-
-        column.addView(JarvisUi.heading(context, "PRIVACY & DATA"))
-        column.addView(JarvisUi.plainButton(context, "Meri settings ka summary dekho") {
-            val memoryCount = LongTermMemory.all(context).size
-            JarvisUi.dialog(
-                context,
-                "Local settings summary",
-                AppSettings.summary(context) + "\nLong-term memory: $memoryCount facts\n" +
-                    "Sab kuch encrypted SharedPreferences mein sirf is phone par hai."
-            )
-        })
-        column.addView(JarvisUi.plainButton(context, "Learning data reset (personality + feedback)") {
-            AppSettings.resetLearning(context)
-            personalityButton.setLabel(personalityLabel(), personalityHintText())
-            personalityHint.text = personalityHintText()
-            feedbackSummary.text = feedbackSummaryText()
-            JarvisUi.toast(context, "Learning data reset ho gaya. API keys aur safety consent chhue nahi.")
-        })
-        column.addView(JarvisUi.plainButton(context, "Activity log dekho") {
-            val lines = SafetyCenter.activityLog(context)
-            JarvisUi.dialog(
-                context,
-                "Jarvis Activity Log",
-                if (lines.isEmpty()) "Abhi koi activity record nahi hai."
-                else lines.takeLast(40).joinToString("\n")
-            )
-        })
-
-        column.addView(JarvisUi.heading(context, "SAFETY STATUS (read-only)"))
-        column.addView(JarvisUi.body(context, safetyText()))
-
-        column.addView(JarvisUi.heading(context, "ABOUT"))
-        column.addView(JarvisUi.body(context,
-            "Jarvis — personal AI assistant.\n" +
-                "UI: Canvas-drawn neon panels, radar sweep aur press-depth buttons (2D vector " +
-                "rendering with depth shading). Koi 3D engine, model file ya GPU shader use nahi hota.\n" +
-                "AI: local commands + optional cloud model, dono par approval gate aur kill switch.\n" +
-                "Data: local-first; cloud AI sirf aapke consent par."
-        ))
+        listBox = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(listBox)
 
         setContentView(JarvisUi.screen(context, column))
+        renderList()
     }
+
+    override fun onResume() {
+        super.onResume()
+        if (::listBox.isInitialized) renderList()
+    }
+
+    // ------------------------------------------------------------- rendering
+
+    private fun renderList() {
+        val context = this
+        listBox.removeAllViews()
+        val grouped = SettingsCatalog.groupedSearch(query)
+        if (grouped.isEmpty()) {
+            listBox.addView(JarvisUi.body(context, "\"" + query + "\" ke liye koi setting nahi mili."))
+            return
+        }
+        grouped.forEach { (section, entries) ->
+            listBox.addView(JarvisUi.heading(context, section.title))
+            entries.forEach { entry -> listBox.addView(row(entry)) }
+            sectionNote(section)?.let { note ->
+                if (note.isNotBlank()) listBox.addView(JarvisUi.body(context, note))
+            }
+        }
+        listBox.addView(JarvisUi.gap(context, 12))
+        listBox.addView(JarvisUi.body(context,
+            "Sab settings turant lagti hain. Backup mein API keys, chat history, memory aur " +
+                "reminders kabhi nahi jaate."
+        ))
+    }
+
+    private fun row(entry: SettingsCatalog.Entry): ViewGroup {
+        val context = this
+        return when (entry.kind) {
+            SettingsCatalog.Kind.TOGGLE -> {
+                val box = CheckBox(context).apply {
+                    text = entry.title
+                    textSize = 13.5f
+                    setTextColor(JarvisUi.TEXT)
+                    isChecked = readToggle(entry.id)
+                    setPadding(JarvisUi.dp(context, 6), JarvisUi.dp(context, 10),
+                        JarvisUi.dp(context, 6), JarvisUi.dp(context, 10))
+                    setOnCheckedChangeListener { _, checked -> setToggle(entry.id, checked) }
+                }
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(box, LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                    if (entry.summary.isNotBlank()) {
+                        addView(JarvisUi.body(context, entry.summary))
+                    }
+                }
+            }
+            SettingsCatalog.Kind.CYCLE -> {
+                val button = JarvisUi.actionButton(context, cycleLabel(entry.id), entry.summary) {
+                    cycle(entry.id)
+                    renderList()
+                }
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(button)
+                }
+            }
+            SettingsCatalog.Kind.ACTION ->
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(JarvisUi.plainButton(context, entry.title) { handleAction(entry.id) })
+                    if (entry.summary.isNotBlank()) addView(JarvisUi.body(context, entry.summary))
+                }
+            SettingsCatalog.Kind.INFO ->
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(JarvisUi.body(context, infoText(entry.id)))
+                }
+        }
+    }
+
+    private fun sectionNote(section: SettingsCatalog.Section): String? = when (section) {
+        SettingsCatalog.Section.VOICE -> voiceStatusText()
+        SettingsCatalog.Section.LEARNING -> {
+            val summary = FeedbackStore.summary(this)
+            if (summary.total == 0) "Abhi 0 ratings."
+            else summary.helpfulPercent.toString() + "% helpful (" + summary.total + " ratings). " + summary.note
+        }
+        SettingsCatalog.Section.CONVERSATION ->
+            "Emotion detection sirf shabdon se andaza lagata hai; awaaz ka tone ya chehra " +
+                "nahi padha jaata."
+        SettingsCatalog.Section.PRIVACY ->
+            "Settings summary, activity log aur backup sab local hain. Import sirf allowed keys likhta hai."
+        else -> null
+    }
+
+    // ------------------------------------------------------- toggle mapping
+
+    private fun readToggle(id: String): Boolean = when (id) {
+        SettingsCatalog.THEME -> AppSettings.isDarkTheme(this)
+        SettingsCatalog.GREETING -> AppSettings.isGreetingEnabled(this)
+        SettingsCatalog.ANIMATIONS -> AppSettings.areAnimationsEnabled(this)
+        SettingsCatalog.TTS -> AppSettings.isTtsEnabled(this)
+        SettingsCatalog.BATTERY_SAVER -> AppSettings.isBatterySaverEnabled(this)
+        SettingsCatalog.CONTEXT -> AppSettings.isConversationContextEnabled(this)
+        SettingsCatalog.EMOTION -> AppSettings.isEmotionDetectionEnabled(this)
+        SettingsCatalog.FEEDBACK -> AppSettings.isFeedbackEnabled(this)
+        SettingsCatalog.MODULE_ANALYSIS -> SettingsBridge.isModuleEnabled(this, SettingsBridge.MODULE_ANALYSIS)
+        SettingsCatalog.MODULE_SIMULATION -> SettingsBridge.isModuleEnabled(this, SettingsBridge.MODULE_SIMULATION)
+        SettingsCatalog.MODULE_ENGINEERING -> SettingsBridge.isModuleEnabled(this, SettingsBridge.MODULE_ENGINEERING)
+        SettingsCatalog.MODULE_TOOLS -> SettingsBridge.isModuleEnabled(this, SettingsBridge.MODULE_TOOLS)
+        else -> false
+    }
+
+    private fun setToggle(id: String, checked: Boolean) {
+        when (id) {
+            SettingsCatalog.THEME -> {
+                AppSettings.setDarkTheme(this, checked)
+                // Theme change repaints every screen, so rebuild this one immediately.
+                recreate()
+            }
+            SettingsCatalog.GREETING -> AppSettings.setGreetingEnabled(this, checked)
+            SettingsCatalog.ANIMATIONS -> AppSettings.setAnimationsEnabled(this, checked)
+            SettingsCatalog.TTS -> {
+                AppSettings.setTtsEnabled(this, checked)
+                if (!checked) tts?.stop()
+            }
+            SettingsCatalog.BATTERY_SAVER -> AppSettings.setBatterySaverEnabled(this, checked)
+            SettingsCatalog.CONTEXT -> AppSettings.setConversationContextEnabled(this, checked)
+            SettingsCatalog.EMOTION -> AppSettings.setEmotionDetectionEnabled(this, checked)
+            SettingsCatalog.FEEDBACK -> {
+                AppSettings.setFeedbackEnabled(this, checked)
+                renderList()
+            }
+            SettingsCatalog.MODULE_ANALYSIS -> SettingsBridge.setModuleEnabled(this, SettingsBridge.MODULE_ANALYSIS, checked)
+            SettingsCatalog.MODULE_SIMULATION -> SettingsBridge.setModuleEnabled(this, SettingsBridge.MODULE_SIMULATION, checked)
+            SettingsCatalog.MODULE_ENGINEERING -> SettingsBridge.setModuleEnabled(this, SettingsBridge.MODULE_ENGINEERING, checked)
+            SettingsCatalog.MODULE_TOOLS -> SettingsBridge.setModuleEnabled(this, SettingsBridge.MODULE_TOOLS, checked)
+        }
+        if (id != SettingsCatalog.THEME) renderList()
+    }
+
+    // -------------------------------------------------------- cycle mapping
+
+    private fun cycleLabel(id: String): String = when (id) {
+        SettingsCatalog.LANGUAGE ->
+            "LANGUAGE: " + LanguagePolicy.fromIndex(AppSettings.languageMode(this)).label.uppercase()
+        SettingsCatalog.VOICE_GENDER ->
+            "VOICE: " + VoicePicker.Gender.entries[AppSettings.voiceGender(this)].label.uppercase()
+        SettingsCatalog.PITCH ->
+            "PITCH: " + String.format(Locale.US, "%.2f", AppSettings.voicePitch(this))
+        SettingsCatalog.PERSONALITY ->
+            "PERSONALITY: " + Personality.fromIndex(AppSettings.personalityIndex(this)).label.uppercase()
+        else -> "—"
+    }
+
+    private fun cycle(id: String) {
+        when (id) {
+            SettingsCatalog.LANGUAGE -> {
+                AppSettings.setLanguageMode(this, (AppSettings.languageMode(this) + 1) % LanguagePolicy.COUNT)
+                applyVoice()
+            }
+            SettingsCatalog.VOICE_GENDER -> {
+                val next = (AppSettings.voiceGender(this) + 1) % 3
+                AppSettings.setVoiceGender(this, next)
+                val picked = VoicePicker.choose(
+                    voiceInfos(), VoicePicker.Gender.entries[next], localePrefix()
+                )
+                if (picked == null) {
+                    JarvisUi.toast(this, "Is gender ka installed voice nahi mila — custom list try karo.")
+                } else {
+                    AppSettings.setVoiceName(this, picked.name)
+                    applyVoice()
+                    JarvisUi.toast(this, "Voice: " + picked.name)
+                }
+            }
+            SettingsCatalog.PITCH -> {
+                val next = when {
+                    AppSettings.voicePitch(this) < 0.95f -> 1.0f
+                    AppSettings.voicePitch(this) < 1.05f -> 1.15f
+                    else -> 0.85f
+                }
+                AppSettings.setVoicePitch(this, next)
+                applyVoice()
+            }
+            SettingsCatalog.PERSONALITY ->
+                AppSettings.setPersonalityIndex(this, (AppSettings.personalityIndex(this) + 1) % Personality.COUNT)
+        }
+    }
+
+    // ------------------------------------------------------- action mapping
+
+    private fun handleAction(id: String) {
+        when (id) {
+            SettingsCatalog.WIDGETS -> startActivity(Intent(this, DashboardActivity::class.java))
+            SettingsCatalog.VOICE_CUSTOM -> chooseCustomVoice()
+            SettingsCatalog.VOICE_PREVIEW -> previewVoice()
+            SettingsCatalog.FEEDBACK_CLEAR -> confirm(
+                "Feedback data clear karna hai?",
+                "Sabhi 👍 / 👎 ratings delete ho jayengi. API keys aur memory safe rahenge."
+            ) {
+                FeedbackStore.clear(this)
+                renderList()
+                JarvisUi.toast(this, "Feedback data clear ho gaya.")
+            }
+            SettingsCatalog.RESET_LEARNING -> confirm(
+                "Learning reset karna hai?",
+                "Personality default par chali jayegi aur feedback data hat jayega. API keys aur safety consent nahi chhuenge."
+            ) {
+                AppSettings.resetLearning(this)
+                renderList()
+                JarvisUi.toast(this, "Learning data reset ho gaya.")
+            }
+            SettingsCatalog.AI_TEST -> startActivity(Intent(this, MainActivity::class.java))
+            SettingsCatalog.ACTIVITY_LOG -> {
+                val lines = SafetyCenter.activityLog(this)
+                JarvisUi.dialog(
+                    this, "Jarvis Activity Log",
+                    if (lines.isEmpty()) "Abhi koi activity record nahi hai."
+                    else lines.takeLast(40).joinToString("\n")
+                )
+            }
+            SettingsCatalog.SETTINGS_SUMMARY ->
+                JarvisUi.dialog(this, "My settings", AppSettings.summary(this))
+            SettingsCatalog.BACKUP_EXPORT -> exportBackup()
+            SettingsCatalog.BACKUP_IMPORT -> importBackup()
+            SettingsCatalog.RESET_ALL -> confirm(
+                "Sab settings default par le jaane hain?",
+                "Theme, voice, personality, widgets aur module toggles reset honge. API keys, chat history, " +
+                    "memory, reminders aur feedback data safe rahenge."
+            ) {
+                val defaults = SettingsBackup.defaults()
+                val applied = SettingsBridge.writeValues(this, defaults)
+                AppSettings.resetDashboardLayout(this)
+                renderList()
+                JarvisUi.toast(this, applied.toString() + " settings default par reset ho gayi.")
+            }
+        }
+    }
+
+    private fun infoText(id: String): String = when (id) {
+        SettingsCatalog.AI_STATUS -> {
+            val provider = AiProviders.selected(this)
+            "Provider: " + AiProviders.name(provider) +
+                "\nModel: " + AiProviders.model(this, provider) +
+                "\nAPI key saved: " + if (AiProviders.hasKey(this, provider)) "haan" else "nahi" +
+                "\nCloud AI consent: " + if (SafetyCenter.isCloudAiAllowed(this)) "ON" else "OFF" +
+                "\nKill switch: " + if (SafetyCenter.isKillSwitchActive(this)) "ACTIVE" else "ready" +
+                "\n\nKey, model aur consent main screen par manage hote hain (safety ke liye)."
+        }
+        SettingsCatalog.ABOUT_TEXT ->
+            "Jarvis — local-first personal AI assistant.\n" +
+                "UI: Canvas neon panels, radar sweep aur press-depth buttons (2D vector + depth shading, " +
+                "koi 3D engine nahi).\n" +
+                "AI: offline commands + optional cloud AI, dono par approval gate, prompt-injection shield " +
+                "aur kill switch.\n" +
+                "Data: encrypted local storage. Cloud AI sirf aapke consent par, backup mein secrets nahi."
+        else -> ""
+    }
+
+    // ---------------------------------------------------------------- backup
+
+    private fun exportBackup() {
+        val context = this
+        val json = SettingsBackup.export(SettingsBridge.readValues(context))
+        val view = JarvisUi.field(context, "Backup JSON", multiline = true).apply {
+            setText(json)
+            setTextIsSelectable(true)
+        }
+        AlertDialog.Builder(context)
+            .setTitle("Settings backup")
+            .setView(ScrollView(context).apply { addView(view) })
+            .setPositiveButton("COPY") { _, _ ->
+                val clipboard = getSystemService(ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(ClipData.newPlainText("Jarvis settings backup", json))
+                JarvisUi.toast(context, "Backup clipboard mein copy ho gaya.")
+            }
+            .setNegativeButton("CLOSE", null)
+            .showJarvis3D()
+    }
+
+    private fun importBackup() {
+        val context = this
+        val field = JarvisUi.field(context, "Backup JSON yahan paste karo", multiline = true)
+        AlertDialog.Builder(context)
+            .setTitle("Settings import")
+            .setView(ScrollView(context).apply { addView(field) })
+            .setPositiveButton("IMPORT") { _, _ ->
+                val result = SettingsBackup.parse(field.text?.toString().orEmpty())
+                if (!result.ok) {
+                    JarvisUi.toast(context, result.error ?: "Backup valid nahi hai.")
+                    return@setPositiveButton
+                }
+                val written = SettingsBridge.writeValues(context, result.values)
+                JarvisUi.applyTheme(AppSettings.isDarkTheme(context))
+                renderList()
+                JarvisUi.toast(context, written.toString() + " settings apply hui. " + SettingsBackup.describe(result))
+            }
+            .setNegativeButton("CANCEL", null)
+            .showJarvis3D()
+    }
+
+    private fun confirm(title: String, message: String, onConfirm: () -> Unit) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("HAAN") { _, _ -> onConfirm() }
+            .setNegativeButton("NAHI", null)
+            .showJarvis3D()
+    }
+
+    // ----------------------------------------------------------------- voice
 
     private fun localePrefix(): String =
         if (AppSettings.languageMode(this) == LanguagePolicy.indexOf(LanguagePolicy.Mode.ENGLISH)) "en" else "hi"
-
-    private fun languageLabel(): String =
-        "LANGUAGE: " + LanguagePolicy.fromIndex(AppSettings.languageMode(this)).label.uppercase()
-
-    private fun genderLabel(): String =
-        "VOICE PREFERENCE: " + VoicePicker.Gender.entries[AppSettings.voiceGender(this)].label.uppercase()
-
-    private fun voiceLabel(): String {
-        val saved = AppSettings.voiceName(this)
-        return if (saved.isBlank()) "CUSTOM VOICE: AUTO" else "CUSTOM VOICE: " + saved.take(28).uppercase()
-    }
-
-    private fun pitchLabel(): String =
-        "PITCH: " + String.format(Locale.US, "%.2f", AppSettings.voicePitch(this))
 
     private fun voiceInfos(): List<VoicePicker.VoiceInfo> {
         val engine = tts ?: return emptyList()
@@ -226,6 +387,16 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun voiceStatusText(): String {
+        val gender = VoicePicker.Gender.entries[AppSettings.voiceGender(this)].label
+        val saved = AppSettings.voiceName(this)
+        return "Language: " + LanguagePolicy.fromIndex(AppSettings.languageMode(this)).label +
+            " • Preference: " + gender +
+            " • Selected: " + saved.ifBlank { "auto" } +
+            " • Device voices: " + voiceInfos().size +
+            "\nGender naam se andaza lagta hai (Android gender field nahi deta); custom list se exact voice chuno."
+    }
+
     private fun chooseCustomVoice() {
         val voices = VoicePicker.list(voiceInfos(), localePrefix())
         if (voices.isEmpty()) {
@@ -233,21 +404,19 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         val labels = voices.map { VoicePicker.label(it) }.toTypedArray()
-        android.app.AlertDialog.Builder(this)
+        AlertDialog.Builder(this)
             .setTitle("Voice chuno (" + voices.size + ")")
             .setItems(labels) { _, index ->
                 val picked = voices.getOrNull(index) ?: return@setItems
                 AppSettings.setVoiceName(this, picked.name)
-                voiceButton.setLabel(voiceLabel(), "Installed voices ki list")
                 applyVoice()
-                voiceStatus.text = voiceStatusText()
+                renderList()
                 previewVoice()
             }
             .setNegativeButton("CANCEL", null)
             .showJarvis3D()
     }
 
-    /** Applies the saved/auto voice and the current language to the TTS engine. */
     private fun applyVoice() {
         val engine = tts ?: return
         if (!ttsReady) return
@@ -257,33 +426,31 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
         if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
             engine.setLanguage(Locale.US)
         }
-        val voice = VoicePicker.resolve(voiceInfos(), AppSettings.voiceName(this),
-            VoicePicker.Gender.entries[AppSettings.voiceGender(this)], localePrefix())
-        if (voice != null) {
+        VoicePicker.resolve(
+            voiceInfos(), AppSettings.voiceName(this),
+            VoicePicker.Gender.entries[AppSettings.voiceGender(this)], localePrefix()
+        )?.let { voice ->
             try {
                 engine.voices.firstOrNull { it.name.equals(voice.name, ignoreCase = true) }
                     ?.let { engine.setVoice(it) }
             } catch (_: Exception) {
-                // Ignore engines that reject voice changes while loading.
+                // Some engines reject setVoice while loading; the language default still works.
             }
         }
         engine.setPitch(AppSettings.voicePitch(this))
     }
 
     private fun previewVoice() {
-        val engine = tts ?: run {
-            JarvisUi.toast(this, "Speech engine load ho raha hai, ek second baad try karo.")
-            return
-        }
-        if (!ttsReady) {
-            JarvisUi.toast(this, "Speech engine abhi ready nahi hai.")
+        val engine = tts
+        if (engine == null || !ttsReady) {
+            JarvisUi.toast(this, "Speech engine abhi ready nahi hai, ek second baad try karo.")
             return
         }
         applyVoice()
         val sample = "Namaste Boss. Main Jarvis hoon. Aapki voice setting test ho rahi hai."
         val parts = LanguagePolicy.script(sample, LanguagePolicy.fromIndex(AppSettings.languageMode(this)))
         var first = true
-        for (part in parts) {
+        parts.forEach { part ->
             val result = engine.setLanguage(
                 if (part.languageTag.lowercase(Locale.ROOT).startsWith("en")) Locale("en", "IN")
                 else Locale("hi", "IN")
@@ -301,23 +468,11 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun voiceStatusText(): String {
-        val gender = VoicePicker.Gender.entries[AppSettings.voiceGender(this)].label
-        val saved = AppSettings.voiceName(this)
-        val instances = voiceInfos().size
-        return "Language: " + LanguagePolicy.fromIndex(AppSettings.languageMode(this)).label +
-            " • Preference: " + gender +
-            " • Selected: " + saved.ifBlank { "auto" } +
-            " • Device voices: " + instances + "\n" +
-            "Gender naam se andaza lagta hai (Android gender field nahi deta). " +
-            "Aap custom list se exact voice chun sakte ho."
-    }
-
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             ttsReady = true
             applyVoice()
-            if (::voiceStatus.isInitialized) voiceStatus.text = voiceStatusText()
+            if (::listBox.isInitialized) renderList()
         }
     }
 
@@ -325,46 +480,5 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
         tts?.shutdown()
         tts = null
         super.onDestroy()
-    }
-
-    private fun toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit): CheckBox =
-        CheckBox(this).apply {
-            text = label
-            textSize = 13.5f
-            setTextColor(Color.WHITE)
-            isChecked = checked
-            setPadding(JarvisUi.dp(context, 8), JarvisUi.dp(context, 8), JarvisUi.dp(context, 8), JarvisUi.dp(context, 8))
-            background = JarvisUi.panel(context).background
-            setOnCheckedChangeListener { _, isChecked -> onChange(isChecked) }
-        }
-
-    private fun personalityLabel(): String =
-        "PERSONALITY: " + Personality.fromIndex(AppSettings.personalityIndex(this)).label.uppercase()
-
-    private fun personalityHintText(): String =
-        Personality.fromIndex(AppSettings.personalityIndex(this)).hint
-
-    private fun feedbackSummaryText(): String {
-        val summary = FeedbackStore.summary(this)
-        return if (!AppSettings.isFeedbackEnabled(this)) {
-            "Learning OFF hai. Purane " + summary.total + " ratings sirf summary ke liye rakhe hain; naye record nahi honge."
-        } else if (summary.total == 0) {
-            "Abhi 0 ratings. Jawab ke baad 👍 / 👎 dabao — pattern yahin, phone par banta hai."
-        } else {
-            summary.helpfulPercent.toString() + "% helpful (" + summary.total + " ratings). " + summary.note
-        }
-    }
-
-    private fun safetyText(): String = buildString {
-        appendLine("Cloud AI consent: " + if (SafetyCenter.isCloudAiAllowed(this@SettingsActivity)) "ON" else "OFF")
-        appendLine("Kill switch: " + if (SafetyCenter.isKillSwitchActive(this@SettingsActivity)) "ACTIVE (sab band)" else "ready")
-        val provider = AiProviders.selected(this@SettingsActivity)
-        appendLine("Provider: " + AiProviders.name(provider) + " (" + AiProviders.model(this@SettingsActivity, provider) + ")")
-        appendLine("Key saved: " + if (AiProviders.hasKey(this@SettingsActivity, provider)) "haan" else "nahi")
-        appendLine("Ye switches main screen par hain taaki galti se enable na hon.")
-    }.trim()
-
-    private companion object {
-        val AC = 0xFF7FD8F0.toInt()
     }
 }

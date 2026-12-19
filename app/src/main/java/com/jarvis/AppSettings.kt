@@ -148,6 +148,15 @@ object AppSettings {
         SafetyCenter.record(context, "DASHBOARD_LAYOUT_RESET")
     }
 
+    /** Feature-module switches used by the dashboard and the settings catalogue. */
+    fun isModuleEnabled(context: Context, moduleId: String): Boolean =
+        prefs(context).getBoolean("module_enabled_" + moduleId, true)
+
+    fun setModuleEnabled(context: Context, moduleId: String, enabled: Boolean) {
+        prefs(context).edit().putBoolean("module_enabled_" + moduleId, enabled).apply()
+        SafetyCenter.record(context, "MODULE_" + moduleId.uppercase() + "_" + if (enabled) "ON" else "OFF")
+    }
+
     /** Human-readable list of local preferences, used by the privacy export. */
     fun summary(context: Context): String = buildString {
         appendLine("Personality: " + Personality.fromIndex(personalityIndex(context)).label)

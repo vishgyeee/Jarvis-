@@ -358,25 +358,38 @@ class DashboardActivity : Activity() {
         card.addView(JarvisUi.actionButton(context, "ASK JARVIS", "Sawaal, command, voice", animations = animations) {
             startActivity(Intent(context, MainActivity::class.java))
         })
-        card.addView(JarvisUi.actionButton(context, "AI ANALYSIS & PREDICTIONS", "Numbers, trends, text insight",
-            0xFF59E4B8.toInt(), animations) {
-            startActivity(Intent(context, AnalysisActivity::class.java))
-        })
-        card.addView(JarvisUi.actionButton(context, "SIMULATION SYSTEM", "Savings, EMI, trajectory",
-            0xFFB78CFF.toInt(), animations) {
-            startActivity(Intent(context, SimulatorActivity::class.java))
-        })
-        card.addView(JarvisUi.actionButton(context, "ENGINEERING ASSISTANT", "Ohm's law, gears, RC, units",
-            0xFFFFC46B.toInt(), animations) {
-            startActivity(Intent(context, EngineeringActivity::class.java))
-        })
+        if (SettingsBridge.isModuleEnabled(context, SettingsBridge.MODULE_ANALYSIS)) {
+            card.addView(JarvisUi.actionButton(context, "AI ANALYSIS & PREDICTIONS", "Numbers, trends, text insight",
+                0xFF59E4B8.toInt(), animations) {
+                startActivity(Intent(context, AnalysisActivity::class.java))
+            })
+        }
+        if (SettingsBridge.isModuleEnabled(context, SettingsBridge.MODULE_SIMULATION)) {
+            card.addView(JarvisUi.actionButton(context, "SIMULATION SYSTEM", "Savings, EMI, trajectory",
+                0xFFB78CFF.toInt(), animations) {
+                startActivity(Intent(context, SimulatorActivity::class.java))
+            })
+        }
+        if (SettingsBridge.isModuleEnabled(context, SettingsBridge.MODULE_ENGINEERING)) {
+            card.addView(JarvisUi.actionButton(context, "ENGINEERING ASSISTANT", "Ohm's law, gears, RC, units",
+                0xFFFFC46B.toInt(), animations) {
+                startActivity(Intent(context, EngineeringActivity::class.java))
+            })
+        }
         card.addView(JarvisUi.actionButton(context, "FEATURE SETTINGS", "Personality, voice, learning",
             0xFF7FD8F0.toInt(), animations) {
             startActivity(Intent(context, SettingsActivity::class.java))
         })
-        card.addView(JarvisUi.actionButton(context, "ALL TOOLS", "Advanced tools", animations = animations) {
-            startActivity(Intent(context, AdvancedToolsActivity::class.java))
-        })
+        if (SettingsBridge.isModuleEnabled(context, SettingsBridge.MODULE_TOOLS)) {
+            card.addView(JarvisUi.actionButton(context, "ALL TOOLS", "Advanced tools", animations = animations) {
+                startActivity(Intent(context, AdvancedToolsActivity::class.java))
+            })
+        }
+        val hiddenModules = SettingsBridge.moduleKeys().count { !SettingsBridge.isModuleEnabled(context, it) }
+        if (hiddenModules > 0) {
+            card.addView(JarvisUi.body(context,
+                hiddenModules.toString() + " module Settings se off hai — wahan se on kar sakte ho."))
+        }
         return card
     }
 
