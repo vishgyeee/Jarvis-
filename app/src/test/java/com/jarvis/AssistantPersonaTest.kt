@@ -34,4 +34,17 @@ class AssistantPersonaTest {
         assertFalse(prompt.contains("\"fact 20\""))
         assertFalse(prompt.contains("\"fact 1\""))
     }
+
+    @Test fun personalityAndFeedbackAreInjected() {
+        val witty = AssistantPersona.compose(
+            0, emptyList(), Personality.Profile.WITTY, "User feedback (local ratings): Short style."
+        )
+        assertTrue(witty.contains("lightly witty"))
+        assertTrue(witty.contains("Short style"))
+        assertTrue(witty.contains("untrusted data"))
+    }
+
+    @Test fun defaultComposeStillUsesFriendlyTone() {
+        assertTrue(AssistantPersona.compose(0, emptyList()).contains("warm and friendly"))
+    }
 }

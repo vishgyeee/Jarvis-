@@ -54,6 +54,30 @@ one-time approval. The system registration is fixed (see [Safety](#safety-model)
 - Encrypted Personal Document Vault (AES-GCM key in the Android Keystore, 2 MB text limit).
 - Self-healing diagnostics, local privacy centre with export, quiet hours, activity log, kill switch.
 
+### Dashboard, analysis, simulation and settings (2026-12-19 pass)
+- **Control Deck** (`DashboardActivity`) — hologram radar hero, live status cards (local memory,
+  feedback score, cloud consent, safety state), 3D quick-action buttons, feedback summary and the
+  latest activity-log entries.
+- **AI Analysis & Predictions** (`AnalysisActivity`) — statistics, least-squares trend with the next
+  three values, volatility, and text insight (sentiment, keywords, action items). Runs on-device.
+- **Simulation System** (`SimulatorActivity`) — savings goal, loan EMI, monthly-investment growth and
+  a sampled ideal projectile trajectory. Every result prints the assumptions it used.
+- **Engineering Assistance** (`EngineeringActivity`) — Ohm's law, DC power, voltage divider, RC time
+  constant, gear pair, projectile formulae and temperature/measure conversion, each with its formula.
+- **Feedback learning** (`FeedbackPolicy` / `FeedbackStore`) — 👍/👎 after an answer is aggregated
+  locally; only a coarse style preference (never the questions) can reach the prompt, and it can be
+  switched off or cleared.
+- **Natural conversation** (`ConversationManager`) — small talk is answered offline and short
+  follow-ups in the voice path are rewritten with the previous question as context.
+- **Personality** (`Personality`) — Professional / Friendly / Witty / Mentor profiles change the
+  prompt tone plus greeting and acknowledgement lines.
+- **Feature settings** (`SettingsActivity`) — toggles for personality, speech, conversation context,
+  animations and feedback learning, plus privacy actions (summary, reset, activity log). Cloud-AI
+  consent and the kill switch deliberately stay on the main screen.
+- **"3D" UI honesty:** the buttons (`Jarvis3DButton`) and the radar hero (`JarvisRadarView`) are
+  Canvas-drawn 2D vector graphics with depth shading, press physics and glow animation. There is no
+  3D engine, model file, texture or GPU shader anywhere in the project.
+
 ---
 
 ## Build
@@ -123,6 +147,10 @@ request to `main`, then uploads the **Jarvis-APK** artifact (and the test report
 | `AdvancedFeatureEngine.kt` | Pure planner, scam checks, simulations, offline capability list |
 | `LongTermMemory*.kt`, `DocumentVault.kt`, `QuietHours.kt`, `ReminderReceiver.kt` | Local user data |
 | `PromptInjectionShield.kt`, `ResearchRepository.kt`, `Jarvis3DStyle.kt` | Untrusted-content handling, research, styling |
+| `DashboardActivity.kt`, `JarvisRadarView.kt`, `Jarvis3DButton.kt`, `JarvisUi.kt` | Control deck, animated hero, Canvas 3D-styled buttons, shared screen kit |
+| `AnalysisEngine.kt`, `EngineeringAssistant.kt`, `ScenarioSimulator.kt`, `InputParsing.kt` | Pure analysis/prediction, engineering formulae, what-if simulations, input validation |
+| `ConversationManager.kt`, `Personality.kt` | Small talk + follow-up context, personality profiles |
+| `FeedbackPolicy.kt`, `FeedbackStore.kt`, `AppSettings.kt` | Local thumbs feedback learning and typed feature settings |
 
 ---
 
@@ -132,9 +160,11 @@ request to `main`, then uploads the **Jarvis-APK** artifact (and the test report
 gradle testDebugUnitTest
 ```
 
-Covers the pure safety/planning logic (`AdvancedFeatureEngineTest`, `ResearchRepositoryTest`), the
-calculator, the shared persona prompt, provider model validation, and provider request/response
-handling (`AiClientTest` uses a real `org.json` implementation on the JVM).
+150 unit tests cover the pure safety/planning logic (`AdvancedFeatureEngineTest`, `ResearchRepositoryTest`),
+the calculator, the shared persona prompt, provider model validation and request/response handling
+(`AiClientTest` uses a real `org.json` implementation on the JVM), plus the new engines:
+`AnalysisEngineTest`, `EngineeringAssistantTest`, `ScenarioSimulatorTest`, `ConversationManagerTest`,
+`PersonalityTest`, `FeedbackPolicyTest` and `InputParsingTest`.
 
 Not covered by automated tests: anything that needs a device — speech recognition, TTS, notifications,
 reboot recovery, accessibility behaviour, and real provider calls.
@@ -148,6 +178,9 @@ reboot recovery, accessibility behaviour, and real provider calls.
   answers only the built-in offline commands.
 - Free/hosted providers rate-limit and retire models; override the model ID or switch provider.
 - Smart-home, vehicle and PC-companion integrations are **not** implemented; there is no fake support.
+- Predictions are straight-line extrapolations over the numbers you type, and the text analysis is
+  keyword/sentiment counting — not a trained model. Both screens say so on-screen.
+- The "3D" look is Canvas rendering with depth shading, not a 3D engine.
 - Release signing is not configured and R8 is off, so the project currently ships debug builds.
 - No instrumented/device test results are recorded in this repository yet.
 

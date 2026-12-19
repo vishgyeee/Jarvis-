@@ -159,3 +159,27 @@ live provider calls — is still unverified and must be tested on a real phone b
 - Builds #91–#94 passed after the correction; the latest run includes the privacy center, custom quiet-hours UI and roadmap updates.
 - Latest CI run #94 completed successfully, including `testDebugUnitTest`, `assembleDebug` and APK artifact upload.
 - No target-phone installation, reboot, notification, accessibility or voice test has yet been recorded. CI success is not a substitute for device testing.
+### Round-2 feature pass — 2026-12-19 (code complete, device verification pending)
+
+The eleven items requested in this pass, with the honest boundary of each:
+
+| Requested feature | Status | What exists | Boundary |
+|---|---|---|---|
+| AI Analysis & Predictions | Implemented in code | `AnalysisEngine` (statistics, least-squares projection, volatility, text insight) + `AnalysisActivity` | Straight-line extrapolation and keyword counting only; no trained model, no external data. 9 unit tests. |
+| Engineering Assistance | Implemented in code | `EngineeringAssistant` + `EngineeringActivity` (Ohm, power, divider, RC, gears, projectile, temperature/measure conversion) | Textbook ideal formulae with assumptions shown; no component library, tolerance or loss modelling. 8 unit tests. |
+| Simulation System | Implemented in code | `ScenarioSimulator` + `SimulatorActivity` (savings goal, EMI, investment growth, sampled projectile trajectory) | Deterministic maths; no tax, fees, inflation or market scenarios; not financial advice. 10 unit tests. |
+| Feedback Learning System | Implemented in code | `FeedbackPolicy`, encrypted `FeedbackStore`, 👍/👎 in chat, dashboard/settings summary | Local aggregate statistics only; a single coarse style hint may enter the prompt; no model training, no upload, can be disabled or cleared. 8 unit tests. |
+| Natural Conversation System | Implemented in code | `ConversationManager` (offline small talk, follow-up rewrite, bounded history) + wiring in chat and voice service | Rule-based follow-up detection, not a dialogue model. Hindi/Hinglish/English small talk only. 9 unit tests. |
+| Personality / human-like behaviour | Implemented in code | `Personality` profiles injected into `AssistantPersona`, greeting/acknowledgement lines, settings toggle | Tone and phrasing only; safety rules are shared by every profile. 6 unit tests. |
+| Settings Menu | Implemented in code | `SettingsActivity` with personality, TTS, conversation context, animations, feedback learning, privacy actions | Cloud-AI consent and kill switch intentionally remain on the main screen. |
+| Complete Feature Settings | Implemented in code | `AppSettings` typed accessors + summary/reset + privacy export line | Preferences are local encrypted storage only; no cloud sync. |
+| 3D futuristic UI design | Implemented in code (honest) | `JarvisRadarView` hero, neon panels, `JarvisUi` screen kit | Canvas/vector rendering with depth shading — **not** a 3D engine or shader pipeline. Animations can be switched off. |
+| 3D buttons & animations | Implemented in code (honest) | `Jarvis3DButton`: gradient face, rim light, ground shadow, press-depth and pulse animation | 2D vector drawing; no physics engine. `Jarvis3DStyle` still styles framework widgets. |
+| Modern Jarvis dashboard | Implemented in code | `DashboardActivity`: radar hero, 4 status cards, quick actions, feedback summary, recent activity | Data shown is real local state (memory count, feedback %, consent, kill switch, activity log); no fake metrics. |
+
+Verification for this pass: `150` JVM unit tests pass locally (0 failures, 0 compile errors) using the
+same Kotlin/Android stub harness, and the GitHub Actions run for the push records the CI result below.
+Device verification (touch animation feel, radar frame rate, TTS/voice small talk, real provider calls)
+is still pending and must be done on a phone before calling any of this release-ready.
+
+CI run for this pass: recorded in the follow-up documentation commit after the workflow finished.

@@ -43,6 +43,7 @@ import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.util.Calendar
 import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
@@ -67,6 +68,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var hindi = true
     private var responseStyle = 0 // 0 = balanced, 1 = concise, 2 = detailed
     private var speechRate = 1.0f
+    private var lastQuestion: String? = null
+    private var lastAnswer: String? = null
+    private var lastProvider = 0
     // 0 = Claude, 1 = Gemini, 2 = OpenRouter
     private var provider = 0
 
@@ -104,7 +108,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         statusView = TextView(this).apply {
-            text = "Boss, mic dabao aur bolo."
+            text = if (AppSettings.isGreetingEnabled(this@MainActivity)) {
+                val profile = Personality.fromIndex(AppSettings.personalityIndex(this@MainActivity))
+                val now = Calendar.getInstance()
+                Personality.greeting(profile, now.get(Calendar.HOUR_OF_DAY), null,
+                    now.get(Calendar.DAY_OF_YEAR))
+            } else {
+                "Boss, mic dabao aur bolo."
+            }
             textSize = 17f
             setTextColor(Color.WHITE)
             setPadding(0, 24, 0, 24)
@@ -268,6 +279,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         root.addView(chatInput)
         root.addView(sendTextButton)
+
+        // Feedback learning: two taps rate the last answer. Stored locally, never uploaded.
+        val feedbackRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val helpfulButton = Button(this).apply {
+            text = "👍 Helpful tha"
+            setOnClickListener { recordFeedback(true) }
+        }
+        val notHelpfulButton = Button(this).apply {
+            text = "👎 Theek nahi tha"
+            setOnClickListener { recordFeedback(false) }
+        }
+        Jarvis3DStyle.styleButton(helpfulButton)
+        Jarvis3DStyle.styleButton(notHelpfulButton)
+        feedbackRow.addView(helpfulButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        feedbackRow.addView(notHelpfulButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(feedbackRow)
         root.addView(scroll, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         val languageButton = Button(this).apply {
@@ -483,6 +510,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         Jarvis3DStyle.apply(settingsPanel)
+        val dashboardButton = Button(this).apply {
+            text = "🛰  CONTROL DECK — 3D DASHBOARD"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, DashboardActivity::class.java))
+            }
+        }
+        root.addView(dashboardButton)
+        val featureSettingsButton = Button(this).apply {
+            text = "🎛  FEATURE SETTINGS"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+            }
+        }
+        root.addView(featureSettingsButton)
         val settingsButton = Button(this).apply {
             text = "⚙  SETTINGS"
             setOnClickListener {
@@ -824,7 +865,38 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 4)
             return
         }
-        if (!engine.handle(raw)) askAI(raw)
+        if (engine.handle(raw)) return
+        val smallTalk = ConversationManager.localIntent(raw)
+        if (smallTalk != null) {
+            val profile = Personality.fromIndex(AppSettings.personalityIndex(this))
+            val now = Calendar.getInstance()
+            val reply = ConversationManager.localReply(
+                smallTalk, profile, now.get(Calendar.HOUR_OF_DAY), raw.length + smallTalk.ordinal
+            )
+            statusView.text = statusView.text.toString() + "\n\nJarvis: " + reply
+            if (AppSettings.isTtsEnabled(this)) {
+                tts?.speak(spoken(reply), TextToSpeech.QUEUE_FLUSH, null, "jarvis")
+            }
+            return
+        }
+        askAI(raw)
+    }
+
+    /** Records a thumbs up/down for the last answer and explains where it went. */
+    private fun recordFeedback(helpful: Boolean) {
+        val question = lastQuestion
+        if (question.isNullOrBlank()) {
+            statusView.text = statusView.text.toString() +
+                "\n\nPehle koi sawaal poochho, phir feedback do."
+            return
+        }
+        val stored = FeedbackStore.record(this, helpful, responseStyle, lastProvider, question)
+        val message = if (stored) {
+            "Feedback local save ho gaya (phone par hi). Settings se kabhi bhi clear kar sakte ho."
+        } else {
+            "Feedback learning OFF hai — Settings > Feedback learning ON karo."
+        }
+        statusView.text = statusView.text.toString() + "\n\n" + message
     }
 
     /** A call by contact name needs runtime Contacts permission before the engine runs. */
@@ -855,7 +927,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         statusView.text = statusView.text.toString() + "\n\nJarvis soch raha hai..."
 
-        history.put(JSONObject().put("role", "user").put("content", userText))
+        val rewrite = if (AppSettings.isConversationContextEnabled(this)) {
+            ConversationManager.rewrite(userText, lastQuestion, lastAnswer)
+        } else {
+            ConversationManager.Rewrite(userText, false, "context off")
+        }
+        if (rewrite.usedContext) {
+            statusView.text = statusView.text.toString() + "\n(pichle sawaal ke context ke saath bheja)"
+        }
+        lastQuestion = userText
+        lastProvider = usedProvider
+
+        history.put(JSONObject().put("role", "user").put("content", rewrite.text))
         while (history.length() > AiClient.MAX_HISTORY_MESSAGES) history.remove(0)
         saveHistory()
 
@@ -897,7 +980,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         while (history.length() > AiClient.MAX_HISTORY_MESSAGES) history.remove(0)
         saveHistory()
         statusView.text = statusView.text.toString() + "\n\nJarvis: " + reply
-        tts?.speak(spoken(reply), TextToSpeech.QUEUE_FLUSH, null, "jarvis")
+        lastAnswer = reply
+        if (AppSettings.isTtsEnabled(this)) {
+            tts?.speak(spoken(reply), TextToSpeech.QUEUE_FLUSH, null, "jarvis")
+        }
     }
 
     /** Long answers are fully shown on screen but only summarised aloud. */

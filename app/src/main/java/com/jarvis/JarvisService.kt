@@ -160,6 +160,19 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
                             false
                         }
                         if (!handled) {
+                            // Small talk is answered locally, without waking the cloud model.
+                            val smallTalk = ConversationManager.localIntent(command)
+                            if (smallTalk != null) {
+                                val profile = Personality.fromIndex(AppSettings.personalityIndex(this@JarvisService))
+                                val reply = ConversationManager.localReply(
+                                    smallTalk, profile,
+                                    java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY),
+                                    command.length + smallTalk.ordinal
+                                )
+                                speak(reply)
+                                scheduleNextListen(1_200L)
+                                return
+                            }
                             // Free-form question: answer it with the consented cloud AI.
                             askAi(command)
                             return
