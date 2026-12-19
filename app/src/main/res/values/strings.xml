@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">Jarvis</string>
+    <string name="advanced_tools_title">Jarvis Features</string>
+    <string name="accessibility_service_label">Jarvis screen control</string>
     <string name="accessibility_description">Jarvis ko phone control karne ke liye (tap, scroll, screen padhna)</string>
 </resources>

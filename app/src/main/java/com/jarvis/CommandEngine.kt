@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.BatteryManager
 import android.os.Build
 import android.os.SystemClock
 import android.hardware.camera2.CameraCharacteristics
@@ -43,6 +44,8 @@ class CommandEngine(
         "वॉल्यूम" to "volume", "बढ़ाओ" to "badhao", "घटाओ" to "ghatao",
         "सर्च" to "search", "खोजो" to "dhundo", "ढूंढो" to "dhundo",
         "वाईफाई" to "wifi", "ब्लूटूथ" to "bluetooth",
+        "बैटरी" to "battery", "बैटरी कितनी" to "battery",
+        "मदद" to "madad", "हिसाब" to "hisab", "गणना" to "calculate",
         "तुम कौन हो" to "kaun ho", "आप कौन हो" to "kaun ho",
         "नमस्ते" to "namaste", "हेलो" to "namaste",
         "कितने बजे" to "kitne baje", "टाइम" to "time", "समय" to "time",
@@ -70,24 +73,69 @@ class CommandEngine(
         t.split(" ").filter { it.isNotBlank() && it !in fillers && it !in remove }
             .joinToString(" ")
 
-    fun handle(raw: String) {
+    /**
+     * Handles one voice/text command. Returns true when a built-in command matched and false
+     * when the caller should hand the request to the AI instead.
+     */
+    fun handle(raw: String): Boolean {
         if (SafetyCenter.isKillSwitchActive(context)) {
             SafetyCenter.record(context, "COMMAND_BLOCKED_KILL_SWITCH")
             onSay("Emergency stop active hai. Jarvis commands band hain.")
-            return
+            return true
         }
         SafetyCenter.record(context, "VOICE_COMMAND_RECEIVED")
         var t = raw.lowercase(Locale.ROOT)
         for ((from, to) in aliases) t = t.replace(from, to)
         t = t.replace(Regex("[.,!?।]"), " ").replace(Regex("\\s+"), " ").trim()
+        if (t.isBlank()) return false
 
         try {
             when {
+                // Voice authentication: the owner speaks the secret passphrase to unlock
+                // sensitive actions for a few minutes.
+                has(t, "voice verify", "voice password", "voice auth", "awaaz verify", "vaani verify") -> {
+                    val spoken = t
+                        .replace("voice verify", " ")
+                        .replace("voice password", " ")
+                        .replace("voice auth", " ")
+                        .replace("awaaz verify", " ")
+                        .replace("vaani verify", " ")
+                        .trim()
+                    when (VoiceAuthStore.verify(context, spoken)) {
+                        VoiceAuthPolicy.Result.MATCHED ->
+                            say("Voice authentication pass. Agle " +
+                                (VoiceAuthPolicy.SESSION_MS / 60_000) + " minute sensitive actions allowed hain.")
+                        VoiceAuthPolicy.Result.LOCKED_OUT ->
+                            say("Bahut zyada galat koshishein. Ek minute baad try karo.")
+                        VoiceAuthPolicy.Result.UNUSABLE_PHRASE ->
+                            say("Pehle Settings mein voice passphrase set karo.")
+                        VoiceAuthPolicy.Result.MISMATCH ->
+                            say("Passphrase match nahi hui. Koshishein baaki: " +
+                                VoiceAuthStore.attemptsRemaining(context) + ".")
+                    }
+                }
+                has(t, "lock jarvis", "jarvis lock", "lock karo", "app lock") && !has(t, "unlock") -> {
+                    AppLockManager.lockNow(context)
+                    VoiceAuthStore.clearSession(context)
+                    say("Jarvis lock kar diya.")
+                    try {
+                        context.startActivity(
+                            Intent(context, LockActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (_: Exception) {
+                        // The app may be in the background; the lock still applies next launch.
+                    }
+                }
+                // Dashboard commands run before the generic app/settings matchers so
+                // "dashboard kholo", "aaj ke tasks" and "theme badlo" stay unambiguous.
+                DashboardVoice.isDashboardCommand(t) -> runDashboardVoice(t)
                 has(t, "subah ka setup", "morning setup", "morning routine", "daily setup") ||
                     (has(t, "routine", "setup") && has(t, "subah", "morning")) -> runMorningSetup()
                 has(t, "routine", "रूटीन") -> runSavedRoutine(t)
                 has(t, "torch", "flashlight") -> setTorch(!has(t, "band", "off"))
                 has(t, "volume") -> changeVolume(!has(t, "ghatao", "kam", "down"))
+                has(t, "battery") -> tellBattery()
                 has(t, "remind") -> setReminder(t)
                 has(t, "timer") -> setTimer(t)
                 has(t, "alarm") -> {
@@ -100,6 +148,10 @@ class CommandEngine(
                 has(t, "kitne baje", "time", "tarikh") -> tellTime(t)
                 has(t, "call") -> doCall(t)
                 has(t, "message", "sms", "whatsapp") -> composeMessage(t)
+                // Gmail module: read-only inbox reporting works from cache; sending a mail always
+                // goes through the Gmail screen's confirmation + approval token.
+                has(t, "gmail kholo", "gmail screen", "email screen", "gmail setup") -> openGmailScreen()
+                has(t, "inbox", "unread", "email check", "mail check", "kitne email", "kitne mail") -> reportInbox()
                 has(t, "email") -> composeEmail(t)
                 has(t, "calendar", "meeting") -> createCalendarDraft(t)
                 has(t, "weather") -> {
@@ -139,7 +191,7 @@ class CommandEngine(
                     say("Bluetooth settings khol di.")
                 }
 
-                // ---------- Naye Accessibility commands ----------
+                // ---------- Accessibility commands ----------
                 has(t, "back") -> {
                     if (JarvisAccessibilityService.instance?.goBack() != null)
                         say("Peeche chala gaya, Boss.")
@@ -157,25 +209,25 @@ class CommandEngine(
                 }
                 has(t, "scroll") -> {
                     val svc = JarvisAccessibilityService.instance
-                    if (svc == null) { accessibilityOffMessage(); return }
+                    if (svc == null) { accessibilityOffMessage(); return true }
                     svc.scroll(!has(t, "upar"))
                     say(if (has(t, "upar")) "Upar scroll kar diya." else "Neeche scroll kar diya.")
                 }
                 has(t, "padho") -> {
                     val svc = JarvisAccessibilityService.instance
-                    if (svc == null) { accessibilityOffMessage(); return }
+                    if (svc == null) { accessibilityOffMessage(); return true }
                     say(svc.readScreen())
                 }
                 has(t, "dabao") -> {
                     if (SafetyCenter.evaluate(context, "accessibility_tap") != SafetyCenter.Decision.ALLOW) {
                         SafetyCenter.record(context, "ACCESSIBILITY_TAP_BLOCKED_APPROVAL_REQUIRED")
                         say("Safety ke liye screen par tap karne wala action abhi roka hai. Iske liye exact action ka approval flow chahiye.")
-                        return
+                        return true
                     }
                     val svc = JarvisAccessibilityService.instance
-                    if (svc == null) { accessibilityOffMessage(); return }
+                    if (svc == null) { accessibilityOffMessage(); return true }
                     val target = query(t, "dabao")
-                    if (target.isEmpty()) { say("Kya dabaun, Boss?"); return }
+                    if (target.isEmpty()) { say("Kya dabaun, Boss?"); return true }
                     val ok = svc.tapByText(target)
                     say(if (ok) "$target dabaya." else "$target nahi mila screen par.")
                 }
@@ -189,12 +241,82 @@ class CommandEngine(
                         say("Google par $q dhundh raha hoon.")
                     }
                 }
+
+                // ---------- Offline helpers ----------
+                has(t, "calculate", "hisab", "plus", "minus", "into", "times", "divided by",
+                    "percent of", "jod", "guna", "bhag") -> {
+                    val answer = Calculator.evaluate(t) ?: return false
+                    say("Jawab $answer hai, Boss.")
+                }
+                has(t, "kya kar sakte ho", "kya kar sakta hai", "kya kar sakti ho", "commands batao") ||
+                    t.trim() in setOf("help", "jarvis help", "madad", "help me") ->
+                    sayHelp()
+
                 has(t, "kaun ho") -> say("Main Jarvis hoon, Boss. Aapka personal assistant.")
                 has(t, "namaste") -> say("Namaste Boss, kya hukm hai?")
-                else -> say("Boss, ye command mujhe abhi nahi aata.")
+                else -> return false
             }
         } catch (e: Exception) {
             say("Boss, ye kaam nahi ho paya: ${e.message}")
+        }
+        return true
+    }
+
+    /** Opens the requested dashboard section/screen and speaks the confirmation. */
+    private fun runDashboardVoice(text: String) {
+        val match = DashboardVoice.match(text) ?: return
+        SafetyCenter.record(context, "DASHBOARD_VOICE_" + match.action.name)
+        when (match.action) {
+            DashboardVoice.Action.TOGGLE_THEME -> {
+                val target = match.toDark ?: !AppSettings.isDarkTheme(context)
+                AppSettings.setDarkTheme(context, target)
+                say(match.reply)
+            }
+            DashboardVoice.Action.READ_STATUS -> {
+                say(SystemStatus.summary(SystemStatus.read(context)))
+            }
+            DashboardVoice.Action.OPEN_EMAIL -> {
+                if (GmailAuth.hasClientId(context)) {
+                    openScreen(Intent(context, GmailActivity::class.java), match.reply)
+                } else {
+                    openScreen(
+                        Intent(context, DashboardActivity::class.java)
+                            .putExtra(DashboardActivity.EXTRA_SECTION, "email"),
+                        match.reply
+                    )
+                }
+            }
+            DashboardVoice.Action.OPEN_ANALYSIS ->
+                openScreen(Intent(context, AnalysisActivity::class.java), match.reply)
+            DashboardVoice.Action.OPEN_SIMULATOR ->
+                openScreen(Intent(context, SimulatorActivity::class.java), match.reply)
+            DashboardVoice.Action.OPEN_ENGINEERING ->
+                openScreen(Intent(context, EngineeringActivity::class.java), match.reply)
+            DashboardVoice.Action.CUSTOMIZE_WIDGETS ->
+                openScreen(Intent(context, DashboardActivity::class.java), match.reply)
+            DashboardVoice.Action.OPEN_DASHBOARD ->
+                openScreen(
+                    Intent(context, DashboardActivity::class.java)
+                        .putExtra(DashboardActivity.EXTRA_SECTION, "dashboard"),
+                    match.reply
+                )
+            else -> {
+                val section = match.action.section ?: "dashboard"
+                openScreen(
+                    Intent(context, DashboardActivity::class.java)
+                        .putExtra(DashboardActivity.EXTRA_SECTION, section),
+                    match.reply
+                )
+            }
+        }
+    }
+
+    private fun openScreen(intent: Intent, reply: String) {
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            say(reply)
+        } catch (e: Exception) {
+            say("Screen kholne mein dikkat aayi, Boss: ${e.message}")
         }
     }
 
@@ -323,7 +445,14 @@ class CommandEngine(
             label.contains(name) || (label.length >= 3 && name.contains(label))
         }
         if (match == null) { say("$name naam ka app nahi mila, Boss."); return }
-        val launch = pm.getLaunchIntentForPackage(match.activityInfo.packageName)
+        val targetPackage = match.activityInfo.packageName
+        if (!AppControlStore.isControlAllowed(context, targetPackage)) {
+            SafetyCenter.record(context, "APP_CONTROL_BLOCKED")
+            say("Boss, " + match.loadLabel(pm) + " aapne Jarvis ke liye allow nahi kiya. " +
+                AppControlStore.reason(context, targetPackage) + ".")
+            return
+        }
+        val launch = pm.getLaunchIntentForPackage(targetPackage)
         if (launch != null) {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(launch)
@@ -452,6 +581,34 @@ class CommandEngine(
         say("Message draft khol diya. Bhejne se pehle aap check kar lena.")
     }
 
+    private fun openGmailScreen() {
+        context.startActivity(
+            Intent(context, GmailActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        say("Gmail screen khol di. Wahan client ID, connect aur inbox sab hai.")
+    }
+
+    /** Cached Gmail status — no network call happens inside a voice reply. */
+    private fun reportInbox() {
+        val snapshot = GmailAuth.snapshot(context)
+        when {
+            !snapshot.clientIdSaved ->
+                say("Gmail connect nahi hai. Settings ke Gmail section mein apna Google Cloud " +
+                    "client ID daalo, phir connect karo — bina uske main emails padh nahi sakta.")
+            !snapshot.connected ->
+                say("Client ID saved hai par Gmail connect nahi hai. Gmail screen khol kar OAuth " +
+                    "consent do, phir inbox bata dunga.")
+            else -> {
+                val latest = if (snapshot.latest.isEmpty()) ""
+                else ". Latest: " + snapshot.latest.take(3).joinToString(", ")
+                val age = if (snapshot.syncedAt == 0L) "Abhi tak sync nahi hua"
+                else "Last sync " + ((System.currentTimeMillis() - snapshot.syncedAt) / 60_000L)
+                    .coerceAtLeast(0L) + " minute pehle"
+                say("Inbox mein " + snapshot.unread + " unread hain" + latest + ". " + age + ".")
+            }
+        }
+    }
+
     // Opens the email app with a draft for the user to review.
     private fun composeEmail(t: String) {
         val body = query(t, "email", "mail", "send", "likho")
@@ -476,6 +633,21 @@ class CommandEngine(
         say("Calendar event ka draft khol diya. Date aur time check karke save karna.")
     }
 
+    private fun tellBattery() {
+        val manager = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        val level = manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+        if (level in 0..100) say("Battery $level percent hai, Boss.")
+        else say("Boss, is phone par battery level nahi mil raha.")
+    }
+
+    private fun sayHelp() {
+        say(
+            "Boss, main torch, volume, battery, alarm, timer, reminder, call, message, email, " +
+                "calendar, news, weather, apps, Wi-Fi, Bluetooth aur screen controls chala sakta hoon. " +
+                "Hisaab bhi kar sakta hoon, jaise 25 plus 17. Baaki sawaalon ke liye cloud AI on karo."
+        )
+    }
+
     private fun dial(number: String) {
         context.startActivity(
             Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
@@ -491,16 +663,21 @@ class CommandEngine(
         if (name.isEmpty()) { say("Kisko call karun, Boss?"); return }
         var found: String? = null
         var foundName = ""
-        val c = context.contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            arrayOf(
-                ContactsContract.CommonDataKinds.Phone.NUMBER,
-                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
-            ),
-            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?",
-            arrayOf("%$name%"), null
-        )
-        c?.use { if (it.moveToFirst()) { found = it.getString(0); foundName = it.getString(1) } }
+        try {
+            val c = context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
+                ),
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?",
+                arrayOf("%$name%"), null
+            )
+            c?.use { if (it.moveToFirst()) { found = it.getString(0); foundName = it.getString(1) } }
+        } catch (_: SecurityException) {
+            say("Boss, contacts padhne ki permission nahi hai. Settings mein Jarvis ko Contacts permission do, ya number bolkar call karwao.")
+            return
+        }
         val number = found
         if (number == null) say("$name naam ka contact nahi mila.")
         else { say("$foundName mil gaya."); dial(number) }
