@@ -12,6 +12,9 @@ class AppControlPolicyTest {
         assertTrue(AppControlPolicy.isSensitivePackage("com.icicibank.app"))
         assertTrue(AppControlPolicy.isSensitivePackage("com.sbi.yono"))
         assertTrue(AppControlPolicy.isSensitivePackage(""))
+        assertTrue(AppControlPolicy.isSensitivePackage("com.mobikwik.app"))
+        assertTrue(AppControlPolicy.isSensitivePackage("com.paypal.android.p2pmobile"))
+        assertTrue(AppControlPolicy.isSensitivePackage("com.amazon.mShop.android.payments"))
         assertFalse(AppControlPolicy.isSensitivePackage("com.whatsapp"))
         assertFalse(AppControlPolicy.isSensitivePackage("com.instagram.android"))
     }
@@ -20,6 +23,7 @@ class AppControlPolicyTest {
         assertTrue(AppControlPolicy.canControl("com.whatsapp", emptySet(), allowAll = true))
         assertFalse(AppControlPolicy.canControl("com.phonepe.app", emptySet(), allowAll = true))
         assertFalse(AppControlPolicy.canControl("", emptySet(), allowAll = true))
+        assertFalse(AppControlPolicy.canControl("com.google.android.apps.nbu.paisa.user", emptySet(), allowAll = true))
     }
 
     @Test fun selectedModeRequiresThePackageOnTheList() {

@@ -14,7 +14,10 @@ object AppControlPolicy {
     private val sensitiveFragments = listOf(
         "bank", "upi", "paytm", "phonepe", "gpay", "googlepay", "bhim", "wallet", "cred",
         "money", "finance", "broker", "zerodha", "groww", "mutual", "insur", "policybazaar",
-        "netbanking", "ibanking", "axis", "hdfc", "icici", "sbi", "kotak", "pnb", "yesbank"
+        "netbanking", "ibanking", "axis", "hdfc", "icici", "sbi", "kotak", "pnb", "yesbank",
+        // Real UPI / payment package fragments: GPay ships as "nbu.paisa.user", wallets as
+        // "mobikwik"/"freecharge"/"amazonpay", and "pay" also catches paypal/bharatpe style names.
+        "paisa", "paypal", "bharatpe", "mobikwik", "freecharge", "amazonpay", "pay"
     )
 
     fun normalizePackage(packageName: String): String = packageName.trim().lowercase()
