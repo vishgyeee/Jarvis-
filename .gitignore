@@ -1,0 +1,33 @@
+# Gradle / build output
+.gradle/
+build/
+app/build/
+local.properties
+gradle-app.setting
+.gradletasknamecache
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.ipr
+*.iws
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing material and secrets — never commit these
+*.jks
+*.keystore
+keystore.properties
+secrets.properties
+.env
+
+# Build artifacts
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# OS noise
+.DS_Store
+Thumbs.db

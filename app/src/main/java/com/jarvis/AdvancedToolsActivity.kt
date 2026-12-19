@@ -687,15 +687,9 @@ class AdvancedToolsActivity : Activity() {
             showText("Cloud AI is OFF", "AI report banane ke liye pehle Main screen par Cloud AI consent ON karo. Source search alag se kaam karta hai.")
             return
         }
-        val prefs = EncryptedSharedPreferences.create(
-            this, "jarvis_secure",
-            MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
-        val provider = prefs.getInt("provider", 0).coerceIn(0, 2)
-        val providerName = when (provider) { 0 -> "Claude"; 1 -> "Gemini"; else -> "OpenRouter" }
-        val apiKey = prefs.getString("key_$provider", "").orEmpty()
+        val provider = AiProviders.selected(this)
+        val providerName = AiProviders.name(provider)
+        val apiKey = AiProviders.key(this, provider)
         if (apiKey.isBlank()) {
             showText("API key missing", "Selected provider ($providerName) ki API key Main screen par save karo. API key report mein display nahi hogi.")
             return
@@ -715,7 +709,10 @@ class AdvancedToolsActivity : Activity() {
                 status.text = "Deep Research: $providerName is preparing a cited report…"
                 Thread {
                     try {
-                        val report = ResearchRepository.synthesize(result.question, result.sources, provider, apiKey)
+                        val report = ResearchRepository.synthesize(
+                            result.question, result.sources, provider, apiKey,
+                            AiProviders.model(this@AdvancedToolsActivity, provider)
+                        )
                         runOnUiThread { showResearchReport(result, report) }
                     } catch (error: Exception) {
                         runOnUiThread {
