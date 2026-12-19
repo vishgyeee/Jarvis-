@@ -237,6 +237,10 @@ entry covers **build-order step 1 (dashboard + voice engine)** only.
 | Voice feedback plus on-screen text for every action | Implemented in code | Each match has a spoken reply and the target screen scrolls to the section | — |
 
 New tests: `DashboardWidgetsTest` (10) and `DashboardVoiceTest` (8), taking the suite to **207**.
+
+CI for this step: run [50497475045](https://github.com/vishgyeee/Jarvis-/actions/runs/50497475045)
+passed `testDebugUnitTest`, `assembleDebug` and both artifact uploads. Device checks still open:
+widget layout feel, theme switching, calendar permission dialog and voice navigation timing.
 Still to build from the spec (next steps): central settings search/backup/reset (step 2), app lock and
 voice authentication (step 3), provider/model routing with usage tracking (step 4), Gmail OAuth (step 5),
 overlay bubble + broad accessibility control (step 6), memory/automation/plugins (step 7), plus the
