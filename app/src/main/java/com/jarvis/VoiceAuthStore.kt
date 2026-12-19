@@ -106,6 +106,14 @@ object VoiceAuthStore {
         )
     )
 
+    fun lockoutRemainingMs(context: Context): Long = VoiceAuthPolicy.lockoutRemainingMs(
+        VoiceAuthPolicy.AttemptState(
+            prefs(context).getInt(KEY_FAILED, 0),
+            prefs(context).getLong(KEY_LOCKED_UNTIL, 0L)
+        ),
+        System.currentTimeMillis()
+    )
+
     /** True when a sensitive action must be refused until the owner speaks the passphrase. */
     fun blocksSensitiveAction(context: Context): Boolean =
         isEnabled(context) && !hasValidSession(context)

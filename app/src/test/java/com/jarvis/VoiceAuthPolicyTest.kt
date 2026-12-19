@@ -76,6 +76,14 @@ class VoiceAuthPolicyTest {
         assertFalse(VoiceAuthPolicy.sessionValid(0L, now))
     }
 
+    @Test fun attemptsAndLockoutAreExposed() {
+        assertEquals(3, VoiceAuthPolicy.attemptsRemaining(VoiceAuthPolicy.AttemptState(0, 0L), 10L))
+        assertEquals(1, VoiceAuthPolicy.attemptsRemaining(VoiceAuthPolicy.AttemptState(2, 0L), 10L))
+        assertEquals(0, VoiceAuthPolicy.attemptsRemaining(VoiceAuthPolicy.AttemptState(0, 5_000L), 10L))
+        assertEquals(5_000L, VoiceAuthPolicy.lockoutRemainingMs(VoiceAuthPolicy.AttemptState(0, 15_000L), 10_000L))
+        assertEquals(0L, VoiceAuthPolicy.lockoutRemainingMs(VoiceAuthPolicy.AttemptState(0, 0L), 10_000L))
+    }
+
     @Test fun descriptionIsHonestAboutVoiceprint() {
         val text = VoiceAuthPolicy.describe()
         assertTrue(text.contains("passphrase"))

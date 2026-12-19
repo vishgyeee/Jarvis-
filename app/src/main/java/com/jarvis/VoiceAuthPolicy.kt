@@ -61,6 +61,12 @@ object VoiceAuthPolicy {
         }
     }
 
+    fun attemptsRemaining(state: AttemptState, now: Long = System.currentTimeMillis()): Int =
+        if (state.lockedUntil > now) 0 else (MAX_ATTEMPTS - state.failedCount).coerceIn(0, MAX_ATTEMPTS)
+
+    fun lockoutRemainingMs(state: AttemptState, now: Long): Long =
+        (state.lockedUntil - now).coerceAtLeast(0L)
+
     fun sessionValid(grantedAt: Long, now: Long, timeoutMs: Long = SESSION_MS): Boolean {
         if (grantedAt <= 0L) return false
         val age = now - grantedAt
