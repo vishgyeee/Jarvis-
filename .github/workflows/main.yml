@@ -23,8 +23,19 @@ jobs:
         with:
           gradle-version: 8.9
 
+      # The test command is wrapped so a failure is echoed as a workflow annotation.
+      # Annotation text is readable even when raw log downloads are blocked on the runner network.
       - name: Unit tests
-        run: gradle testDebugUnitTest --stacktrace --no-daemon
+        run: |
+          set +e
+          gradle testDebugUnitTest --stacktrace --no-daemon > test-log.txt 2>&1
+          status=$?
+          tail -n 60 test-log.txt
+          if [ $status -ne 0 ]; then
+            message=$(grep -E "^e: |error:|FAILED|Execution failed|There were failing tests" test-log.txt | head -25 | tr '\n' '|' | cut -c1-6000)
+            echo "::error title=Unit tests failed::$message"
+          fi
+          exit $status
 
       - name: Build debug APK
         run: gradle assembleDebug --stacktrace --no-daemon
