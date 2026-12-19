@@ -99,7 +99,7 @@ Status key: **Implemented in code** means a code path exists; it does not mean v
 | Smart-home / car / PC integration | Planned | Requires compatible authenticated services and companion software. |
 | Reminders, meetings and booking integrations | Local voice reminders with reboot recovery added in code | Relative-time reminders are stored in encrypted preferences and restored after BOOT_COMPLETED; a visible control requests Android 13+ notification permission. Android battery restrictions may delay inexact alarms; force-stop can defer boot broadcasts. Calendar/meeting drafts and external booking integrations remain partial/planned. |
 | Offline AI / low-battery mode | Partial | Offline command set now includes calculator, battery, time/date, help, torch/volume, alarms/timers/reminders, drafts and routines. No on-device LLM or low-power wake-word engine is included. |
-| CI debug APK | Implemented in CI | The workflow runs `testDebugUnitTest` and `assembleDebug`, then uploads the APK and the test report. A run for the latest commit is still required before quoting a green build. |
+| CI debug APK | Verified in CI | Workflow run [50488256697](https://github.com/vishgyeee/Jarvis-/actions/runs/50488256697) passed `testDebugUnitTest` and `assembleDebug` and uploaded both the debug APK and the unit-test report. |
 | Real-device release testing | Not verified | Must be tested on the target phone before calling the app release-ready. |
 
 ### Safety and confirmation rules
@@ -146,9 +146,11 @@ What changed in this pass (code complete, device verification still pending):
 - Unit tests grew from 66 to 90 (calculator, persona prompt, provider model validation and provider
   request/response parsing).
 
-Automated verification available in this environment: all Kotlin sources type-check and all 90 JVM unit
-tests pass. No Android SDK/device was available, so no APK was built here and no device behaviour was
-verified. CI (workflow above) is the first real build.
+Verification for this pass: the GitHub Actions build (run 50488256697) passed `testDebugUnitTest` and
+`assembleDebug` on the real Android toolchain and uploaded the debug APK. The 90 unit tests cover the
+pure safety/planning logic, calculator, persona prompt, model validation and provider request/response
+handling. Device behaviour — voice recognition, TTS, notifications, reboot recovery, accessibility and
+live provider calls — is still unverified and must be tested on a real phone before a release is claimed.
 
 ### Integrated verification status
 

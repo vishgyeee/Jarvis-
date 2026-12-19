@@ -6,9 +6,10 @@ enable it and add your own provider key.
 
 The app is built as a single debug-installable APK (see [Build](#build)).
 
-> Status: functional prototype. Everything below exists in code; device behaviour (voice, notifications,
-> accessibility, reboot recovery) still needs testing on a real phone. The roadmap documents the honest
-> state of each feature.
+> Status: functional prototype. Everything below exists in code, and CI builds a debug APK and runs the
+> unit tests (run 50488256697). Device behaviour — voice, notifications, accessibility, reboot recovery,
+> live provider calls — still needs testing on a real phone. The roadmap documents the honest state of
+> each feature.
 
 ---
 
