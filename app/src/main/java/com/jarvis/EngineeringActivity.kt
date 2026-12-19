@@ -42,6 +42,7 @@ class EngineeringActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        JarvisUi.applyTheme(AppSettings.isDarkTheme(this))
         val context = this
         val column = JarvisUi.column(context)
 

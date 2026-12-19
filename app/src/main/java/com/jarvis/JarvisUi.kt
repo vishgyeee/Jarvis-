@@ -17,10 +17,54 @@ import android.widget.Toast
 
 /** Shared screen chrome so every new Jarvis screen looks like one product. */
 object JarvisUi {
-    val BACKGROUND = 0xFF040914.toInt()
-    val ACCENT = 0xFF35DFFF.toInt()
-    val MUTED = 0xFF8CCFE5.toInt()
-    val CARD = 0xFF0A1B2B.toInt()
+    // Palette values are mutable so the same builders can render a dark or a light theme.
+    var BACKGROUND = 0xFF040914.toInt()
+        private set
+    var ACCENT = 0xFF35DFFF.toInt()
+        private set
+    var MUTED = 0xFF8CCFE5.toInt()
+        private set
+    var CARD = 0xFF0A1B2B.toInt()
+        private set
+    var TEXT = 0xFFD6EEF9.toInt()
+        private set
+    var PANEL_TOP = 0xFF102538.toInt()
+        private set
+    var PANEL_BORDER = 0xFF236A8B.toInt()
+        private set
+    var INPUT_BG = 0xFF0C1D31.toInt()
+        private set
+    var INPUT_BORDER = 0xFF278DB4.toInt()
+        private set
+    var ACCENT_SOFT = 0xFF7FD8F0.toInt()
+        private set
+
+    /** Dark = the original neon night palette; light = high-contrast paper palette. */
+    fun applyTheme(dark: Boolean) {
+        if (dark) {
+            BACKGROUND = 0xFF040914.toInt()
+            ACCENT = 0xFF35DFFF.toInt()
+            MUTED = 0xFF8CCFE5.toInt()
+            CARD = 0xFF0A1B2B.toInt()
+            TEXT = 0xFFD6EEF9.toInt()
+            PANEL_TOP = 0xFF102538.toInt()
+            PANEL_BORDER = 0xFF236A8B.toInt()
+            INPUT_BG = 0xFF0C1D31.toInt()
+            INPUT_BORDER = 0xFF278DB4.toInt()
+            ACCENT_SOFT = 0xFF7FD8F0.toInt()
+        } else {
+            BACKGROUND = 0xFFF2F7FB.toInt()
+            ACCENT = 0xFF0A6C8F.toInt()
+            MUTED = 0xFF3F6072.toInt()
+            CARD = 0xFFFFFFFF.toInt()
+            TEXT = 0xFF10202B.toInt()
+            PANEL_TOP = 0xFFFFFFFF.toInt()
+            PANEL_BORDER = 0xFF9BC3D6.toInt()
+            INPUT_BG = 0xFFFFFFFF.toInt()
+            INPUT_BORDER = 0xFF7FB2C9.toInt()
+            ACCENT_SOFT = 0xFF0A6C8F.toInt()
+        }
+    }
 
     fun dp(context: Context, value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
 
@@ -64,7 +108,7 @@ object JarvisUi {
     fun heading(context: Context, text: String): TextView = TextView(context).apply {
         this.text = text
         textSize = 15f
-        setTextColor(Color.WHITE)
+        setTextColor(TEXT)
         typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         setPadding(0, dp(context, 14), 0, dp(context, 6))
     }
@@ -72,20 +116,20 @@ object JarvisUi {
     fun body(context: Context, text: String): TextView = TextView(context).apply {
         this.text = text
         textSize = 13.5f
-        setTextColor(0xFFD6EEF9.toInt())
+        setTextColor(TEXT)
         setLineSpacing(dp(context, 3).toFloat(), 1f)
         setPadding(0, dp(context, 4), 0, dp(context, 8))
         setTextIsSelectable(true)
     }
 
     /** Rounded, rim-lit panel used for cards and result blocks. */
-    fun panel(context: Context, accent: Int = 0xFF236A8B.toInt()): LinearLayout =
+    fun panel(context: Context, accent: Int = PANEL_BORDER): LinearLayout =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(context, 14), dp(context, 12), dp(context, 14), dp(context, 12))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0xFF102538.toInt(), CARD)
+                intArrayOf(PANEL_TOP, CARD)
             ).apply {
                 cornerRadius = dp(context, 16).toFloat()
                 setStroke(dp(context, 1).coerceAtLeast(1), accent)
@@ -104,14 +148,14 @@ object JarvisUi {
             addView(TextView(context).apply {
                 text = value
                 textSize = 20f
-                setTextColor(Color.WHITE)
+                setTextColor(TEXT)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 setPadding(0, dp(context, 2), 0, 0)
             })
             addView(TextView(context).apply {
                 text = note
                 textSize = 11f
-                setTextColor(0xFF7FD8F0.toInt())
+                setTextColor(ACCENT_SOFT)
             })
         }
 
@@ -121,11 +165,11 @@ object JarvisUi {
         setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10))
         maxLines = if (multiline) 6 else 2
         background = GradientDrawable().apply {
-            setColor(0xFF0C1D31.toInt())
+            setColor(INPUT_BG)
             cornerRadius = dp(context, 12).toFloat()
-            setStroke(dp(context, 1).coerceAtLeast(1), 0xFF278DB4.toInt())
+            setStroke(dp(context, 1).coerceAtLeast(1), INPUT_BORDER)
         }
-        setTextColor(Color.WHITE)
+        setTextColor(TEXT)
         setHintTextColor(MUTED)
     }
 

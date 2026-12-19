@@ -27,6 +27,7 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        JarvisUi.applyTheme(AppSettings.isDarkTheme(this))
         val context = this
         val animations = AppSettings.areAnimationsEnabled(context)
         tts = TextToSpeech(this, this)

@@ -215,3 +215,29 @@ CI for this pass: run [50491657063](https://github.com/vishgyeee/Jarvis-/actions
 `testDebugUnitTest`, `assembleDebug` and both artifact uploads. Device checks that are still missing:
 Hindi/Hinglish recognition quality, TTS voice switching and preview, wake-phrase accuracy in a real
 room, battery-saver behaviour over a day, and emotion tone on a real conversation.
+
+
+### Step 1 of the new build order — dashboard + voice engine (2026-12-19)
+
+The user supplied a 13-module product spec with a build order. Work is done module by module; this
+entry covers **build-order step 1 (dashboard + voice engine)** only.
+
+| Spec item | Status | What exists | Boundary |
+|---|---|---|---|
+| One home screen with today's tasks | Implemented in code | `DashboardActivity` tasks widget reads local scheduled reminders from encrypted prefs | Shows reminders created by Jarvis; no third-party task sync |
+| Calendar | Implemented in code | `CalendarReader` queries `CalendarContract.Instances` for today | Needs the READ_CALENDAR runtime permission; read-only |
+| Important unread emails | **Not implemented** | Email widget explains it needs Gmail OAuth (module 5) and offers "Gmail kholo" | No invented unread counts |
+| Weather | **Partial** | Weather widget opens a weather page | No weather API/provider integrated yet, so no temperature is shown |
+| System status (battery, network, storage) | Implemented in code | `SystemStatus` reads BatteryManager, ConnectivityManager/NetworkCapabilities, StatFs | Values are device readings; unknown readings are labelled unknown |
+| Quick-action buttons | Implemented in code | Actions widget: Ask Jarvis, Analysis, Simulation, Engineering, Settings, All tools | — |
+| Customizable widgets (add/remove/rearrange) | Implemented in code | Show/hide checkbox + ↑/↓ reorder, stored via `AppSettings`, reset to default | Fixed widget set; no drag-and-drop or user-created widgets |
+| Dark and light theme | Implemented in code | `JarvisUi.applyTheme`, dashboard toggle, palette in every JarvisUi-based screen | Canvas 3D buttons and dialogs keep the dark glass style; main chat screen is still dark |
+| Live Jarvis status (listening / thinking / acting) | Partial | Dashboard shows LISTENING / IDLE / STOPPED from the service and kill switch | No global "thinking/acting" state yet; those exist only inside the chat screen |
+| Every dashboard feature operable by voice | Implemented in code | `DashboardVoice` + `CommandEngine.runDashboardVoice` for 12 actions incl. Hindi phrases | Voice opens sections/screens; it does not navigate inside a widget |
+| Voice feedback plus on-screen text for every action | Implemented in code | Each match has a spoken reply and the target screen scrolls to the section | — |
+
+New tests: `DashboardWidgetsTest` (10) and `DashboardVoiceTest` (8), taking the suite to **207**.
+Still to build from the spec (next steps): central settings search/backup/reset (step 2), app lock and
+voice authentication (step 3), provider/model routing with usage tracking (step 4), Gmail OAuth (step 5),
+overlay bubble + broad accessibility control (step 6), memory/automation/plugins (step 7), plus the
+computer-grade items that need external services (weather API, email, smart home).

@@ -21,6 +21,9 @@ object AppSettings {
     const val KEY_VOICE_PITCH = "voice_pitch"
     const val KEY_BATTERY_SAVER = "battery_saver_enabled"
     const val KEY_EMOTION = "emotion_detection_enabled"
+    const val KEY_THEME_DARK = "theme_dark"
+    const val KEY_WIDGET_ORDER = "dashboard_widget_order"
+    const val KEY_WIDGET_HIDDEN = "dashboard_widget_hidden"
 
     fun isFeedbackEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_FEEDBACK, true)
 
@@ -116,6 +119,35 @@ object AppSettings {
         SafetyCenter.record(context, if (enabled) "EMOTION_DETECTION_ON" else "EMOTION_DETECTION_OFF")
     }
 
+    fun isDarkTheme(context: Context): Boolean = prefs(context).getBoolean(KEY_THEME_DARK, true)
+
+    fun setDarkTheme(context: Context, dark: Boolean) {
+        prefs(context).edit().putBoolean(KEY_THEME_DARK, dark).apply()
+        SafetyCenter.record(context, if (dark) "THEME_DARK" else "THEME_LIGHT")
+    }
+
+    fun widgetOrder(context: Context): List<DashboardWidgets.Widget> =
+        DashboardWidgets.parseOrder(prefs(context).getString(KEY_WIDGET_ORDER, ""))
+
+    fun setWidgetOrder(context: Context, order: List<DashboardWidgets.Widget>) {
+        prefs(context).edit().putString(KEY_WIDGET_ORDER, DashboardWidgets.serializeOrder(order)).apply()
+    }
+
+    fun hiddenWidgets(context: Context): Set<DashboardWidgets.Widget> =
+        DashboardWidgets.parseHidden(prefs(context).getString(KEY_WIDGET_HIDDEN, ""))
+
+    fun setHiddenWidgets(context: Context, hidden: Set<DashboardWidgets.Widget>) {
+        prefs(context).edit().putString(KEY_WIDGET_HIDDEN, DashboardWidgets.serializeHidden(hidden)).apply()
+    }
+
+    fun resetDashboardLayout(context: Context) {
+        prefs(context).edit()
+            .remove(KEY_WIDGET_ORDER)
+            .remove(KEY_WIDGET_HIDDEN)
+            .apply()
+        SafetyCenter.record(context, "DASHBOARD_LAYOUT_RESET")
+    }
+
     /** Human-readable list of local preferences, used by the privacy export. */
     fun summary(context: Context): String = buildString {
         appendLine("Personality: " + Personality.fromIndex(personalityIndex(context)).label)
@@ -129,6 +161,8 @@ object AppSettings {
         appendLine("Voice pitch: " + String.format(java.util.Locale.US, "%.2f", voicePitch(context)))
         appendLine("Battery saver listening: " + if (isBatterySaverEnabled(context)) "ON" else "OFF")
         appendLine("Emotion-aware tone (text only): " + if (isEmotionDetectionEnabled(context)) "ON" else "OFF")
+        appendLine("Theme: " + if (isDarkTheme(context)) "Dark" else "Light")
+        appendLine("Dashboard widgets visible: " + DashboardWidgets.visibleInOrder(widgetOrder(context), hiddenWidgets(context)).size)
         appendLine("Feedback events stored: " + FeedbackStore.events(context).size)
     }
 

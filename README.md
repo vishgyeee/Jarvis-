@@ -7,7 +7,7 @@ enable it and add your own provider key.
 The app is built as a single debug-installable APK (see [Build](#build)).
 
 > Status: functional prototype. Everything below exists in code, and CI builds a debug APK and runs the
-> unit tests (latest verified run 50491657063, 187 unit tests). Device behaviour — voice, notifications, accessibility, reboot recovery,
+> unit tests (latest verified run is recorded in the roadmap; 207 unit tests). Device behaviour — voice, notifications, accessibility, reboot recovery,
 > live provider calls — still needs testing on a real phone. The roadmap documents the honest state of
 > each feature.
 
@@ -65,9 +65,17 @@ one-time approval. The system registration is fixed (see [Safety](#safety-model)
 - Self-healing diagnostics, local privacy centre with export, quiet hours, activity log, kill switch.
 
 ### Dashboard, analysis, simulation and settings (2026-12-19 pass)
-- **Control Deck** (`DashboardActivity`) — hologram radar hero, live status cards (local memory,
-  feedback score, cloud consent, safety state), 3D quick-action buttons, feedback summary and the
-  latest activity-log entries.
+- **Control Deck** (`DashboardActivity`) — hologram radar hero, live Jarvis state (listening / idle /
+  stopped), greeting, dark/light theme, and ten dashboard widgets: today's reminders, today's calendar
+  events (with permission), email, weather, system status (battery / network / storage), Jarvis state,
+  voice settings, quick actions, feedback and recent activity.
+- **Customizable widgets** — hide/show and move any widget up or down from the WIDGETS dialog; the
+  layout is stored locally (`DashboardWidgets`), and every widget keeps at least one item visible.
+- **Voice-controlled dashboard** — "dashboard kholo", "aaj ke tasks dikhao", "calendar dikhao",
+  "gmail kholo", "weather kholo", "system status batao", "theme badlo", "analysis kholo" and Hindi
+  equivalents open the right section or screen and speak a confirmation (`DashboardVoice`).
+- **Honest gaps on the dashboard:** the email card says Gmail needs OAuth (module 5) and the weather card
+  opens a weather page instead of showing invented numbers. Calendar events are real device data.
 - **AI Analysis & Predictions** (`AnalysisActivity`) — statistics, least-squares trend with the next
   three values, volatility, and text insight (sentiment, keywords, action items). Runs on-device.
 - **Simulation System** (`SimulatorActivity`) — savings goal, loan EMI, monthly-investment growth and
@@ -157,7 +165,8 @@ request to `main`, then uploads the **Jarvis-APK** artifact (and the test report
 | `AdvancedFeatureEngine.kt` | Pure planner, scam checks, simulations, offline capability list |
 | `LongTermMemory*.kt`, `DocumentVault.kt`, `QuietHours.kt`, `ReminderReceiver.kt` | Local user data |
 | `PromptInjectionShield.kt`, `ResearchRepository.kt`, `Jarvis3DStyle.kt` | Untrusted-content handling, research, styling |
-| `DashboardActivity.kt`, `JarvisRadarView.kt`, `Jarvis3DButton.kt`, `JarvisUi.kt` | Control deck, animated hero, Canvas 3D-styled buttons, shared screen kit |
+| `DashboardActivity.kt`, `JarvisRadarView.kt`, `Jarvis3DButton.kt`, `JarvisUi.kt` | Control deck, animated hero, Canvas 3D-styled buttons, shared screen kit (dark + light palettes) |
+| `DashboardWidgets.kt`, `DashboardVoice.kt`, `SystemStatus.kt`, `CalendarReader.kt` | Widget order/visibility model, voice → dashboard actions, battery/network/storage reader, CalendarContract reader |
 | `AnalysisEngine.kt`, `EngineeringAssistant.kt`, `ScenarioSimulator.kt`, `InputParsing.kt` | Pure analysis/prediction, engineering formulae, what-if simulations, input validation |
 | `ConversationManager.kt`, `Personality.kt` | Small talk + follow-up context, personality profiles |
 | `LanguagePolicy.kt`, `EmotionEngine.kt`, `VoicePicker.kt`, `BatteryGuard.kt`, `WakePhrase.kt` | Hindi/English/Hinglish routing, text emotion → tone, TTS voice selection, battery-aware listening, wake-phrase parsing |
@@ -171,12 +180,13 @@ request to `main`, then uploads the **Jarvis-APK** artifact (and the test report
 gradle testDebugUnitTest
 ```
 
-187 unit tests cover the pure safety/planning logic (`AdvancedFeatureEngineTest`, `ResearchRepositoryTest`),
+207 unit tests cover the pure safety/planning logic (`AdvancedFeatureEngineTest`, `ResearchRepositoryTest`),
 the calculator, the shared persona prompt, provider model validation and request/response handling
 (`AiClientTest` uses a real `org.json` implementation on the JVM), plus the new engines:
 `AnalysisEngineTest`, `EngineeringAssistantTest`, `ScenarioSimulatorTest`, `ConversationManagerTest`,
 `PersonalityTest`, `FeedbackPolicyTest`, `InputParsingTest`, `LanguagePolicyTest`, `EmotionEngineTest`,
-`VoicePickerTest`, `BatteryGuardTest` and `WakePhraseTest`.
+`VoicePickerTest`, `BatteryGuardTest`, `WakePhraseTest`, `DashboardWidgetsTest` and
+`DashboardVoiceTest`.
 
 Not covered by automated tests: anything that needs a device — speech recognition, TTS, notifications,
 reboot recovery, accessibility behaviour, and real provider calls.

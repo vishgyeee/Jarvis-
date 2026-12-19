@@ -91,6 +91,9 @@ class CommandEngine(
 
         try {
             when {
+                // Dashboard commands run before the generic app/settings matchers so
+                // "dashboard kholo", "aaj ke tasks" and "theme badlo" stay unambiguous.
+                DashboardVoice.isDashboardCommand(t) -> runDashboardVoice(t)
                 has(t, "subah ka setup", "morning setup", "morning routine", "daily setup") ||
                     (has(t, "routine", "setup") && has(t, "subah", "morning")) -> runMorningSetup()
                 has(t, "routine", "रूटीन") -> runSavedRoutine(t)
@@ -217,6 +220,53 @@ class CommandEngine(
             say("Boss, ye kaam nahi ho paya: ${e.message}")
         }
         return true
+    }
+
+    /** Opens the requested dashboard section/screen and speaks the confirmation. */
+    private fun runDashboardVoice(text: String) {
+        val match = DashboardVoice.match(text) ?: return
+        SafetyCenter.record(context, "DASHBOARD_VOICE_" + match.action.name)
+        when (match.action) {
+            DashboardVoice.Action.TOGGLE_THEME -> {
+                val target = match.toDark ?: !AppSettings.isDarkTheme(context)
+                AppSettings.setDarkTheme(context, target)
+                say(match.reply)
+            }
+            DashboardVoice.Action.READ_STATUS -> {
+                say(SystemStatus.summary(SystemStatus.read(context)))
+            }
+            DashboardVoice.Action.OPEN_ANALYSIS ->
+                openScreen(Intent(context, AnalysisActivity::class.java), match.reply)
+            DashboardVoice.Action.OPEN_SIMULATOR ->
+                openScreen(Intent(context, SimulatorActivity::class.java), match.reply)
+            DashboardVoice.Action.OPEN_ENGINEERING ->
+                openScreen(Intent(context, EngineeringActivity::class.java), match.reply)
+            DashboardVoice.Action.CUSTOMIZE_WIDGETS ->
+                openScreen(Intent(context, DashboardActivity::class.java), match.reply)
+            DashboardVoice.Action.OPEN_DASHBOARD ->
+                openScreen(
+                    Intent(context, DashboardActivity::class.java)
+                        .putExtra(DashboardActivity.EXTRA_SECTION, "dashboard"),
+                    match.reply
+                )
+            else -> {
+                val section = match.action.section ?: "dashboard"
+                openScreen(
+                    Intent(context, DashboardActivity::class.java)
+                        .putExtra(DashboardActivity.EXTRA_SECTION, section),
+                    match.reply
+                )
+            }
+        }
+    }
+
+    private fun openScreen(intent: Intent, reply: String) {
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            say(reply)
+        } catch (e: Exception) {
+            say("Screen kholne mein dikkat aayi, Boss: ${e.message}")
+        }
     }
 
     // Starter multi-step routine. Android keeps opened screens in the back stack;
