@@ -7,7 +7,7 @@ enable it and add your own provider key.
 The app is built as a single debug-installable APK (see [Build](#build)).
 
 > Status: functional prototype. Everything below exists in code, and CI builds a debug APK and runs the
-> unit tests (latest verified run is recorded in the roadmap; 207 unit tests). Device behaviour — voice, notifications, accessibility, reboot recovery,
+> unit tests (latest verified run 50498035422, 224 unit tests). Device behaviour — voice, notifications, accessibility, reboot recovery,
 > live provider calls — still needs testing on a real phone. The roadmap documents the honest state of
 > each feature.
 
@@ -89,9 +89,14 @@ one-time approval. The system registration is fixed (see [Safety](#safety-model)
   follow-ups in the voice path are rewritten with the previous question as context.
 - **Personality** (`Personality`) — Professional / Friendly / Witty / Mentor profiles change the
   prompt tone plus greeting and acknowledgement lines.
-- **Feature settings** (`SettingsActivity`) — toggles for personality, speech, conversation context,
-  animations and feedback learning, plus privacy actions (summary, reset, activity log). Cloud-AI
-  consent and the kill switch deliberately stay on the main screen.
+- **Feature settings** (`SettingsActivity`) — one searchable screen for every module, driven by the
+  `SettingsCatalog` data list: theme, dashboard widgets, per-module on/off switches, language, voice,
+  pitch, TTS, battery saver, personality, context, emotion, feedback, AI status and privacy actions.
+  Every change applies instantly (no restart). Cloud-AI consent and the kill switch deliberately stay
+  on the main screen.
+- **Settings backup** (`SettingsBackup`) — export/import a JSON backup of an allow-listed set of
+  preferences, plus "reset to defaults". API keys, chat history, memory facts, reminders, feedback
+  events and vault data are never exported, and import can only write allow-listed keys.
 - **"3D" UI honesty:** the buttons (`Jarvis3DButton`) and the radar hero (`JarvisRadarView`) are
   Canvas-drawn 2D vector graphics with depth shading, press physics and glow animation. There is no
   3D engine, model file, texture or GPU shader anywhere in the project.
@@ -180,13 +185,13 @@ request to `main`, then uploads the **Jarvis-APK** artifact (and the test report
 gradle testDebugUnitTest
 ```
 
-207 unit tests cover the pure safety/planning logic (`AdvancedFeatureEngineTest`, `ResearchRepositoryTest`),
+224 unit tests cover the pure safety/planning logic (`AdvancedFeatureEngineTest`, `ResearchRepositoryTest`),
 the calculator, the shared persona prompt, provider model validation and request/response handling
 (`AiClientTest` uses a real `org.json` implementation on the JVM), plus the new engines:
 `AnalysisEngineTest`, `EngineeringAssistantTest`, `ScenarioSimulatorTest`, `ConversationManagerTest`,
 `PersonalityTest`, `FeedbackPolicyTest`, `InputParsingTest`, `LanguagePolicyTest`, `EmotionEngineTest`,
 `VoicePickerTest`, `BatteryGuardTest`, `WakePhraseTest`, `DashboardWidgetsTest` and
-`DashboardVoiceTest`.
+`DashboardVoiceTest`, `SettingsCatalogTest` and `SettingsBackupTest`.
 
 Not covered by automated tests: anything that needs a device — speech recognition, TTS, notifications,
 reboot recovery, accessibility behaviour, and real provider calls.

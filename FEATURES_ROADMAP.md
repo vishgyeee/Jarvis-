@@ -245,3 +245,26 @@ Still to build from the spec (next steps): central settings search/backup/reset 
 voice authentication (step 3), provider/model routing with usage tracking (step 4), Gmail OAuth (step 5),
 overlay bubble + broad accessibility control (step 6), memory/automation/plugins (step 7), plus the
 computer-grade items that need external services (weather API, email, smart home).
+
+
+### Step 2 of the new build order — central settings, search, backup, reset (2026-12-19)
+
+| Spec item | Status | What exists | Boundary |
+|---|---|---|---|
+| One main Settings page with a section for every module | Implemented in code | `SettingsActivity` renders `SettingsCatalog` groups: Dashboard, Voice, Conversation, Learning, AI, Privacy, About | Modules that are not built yet (Gmail, phone control) are not listed as if they were |
+| Search bar inside settings | Implemented in code | Live search over title, summary and keywords (`SettingsCatalog.search`), multi-token matches, section-ordered results | Simple substring matching, no fuzzy scoring |
+| Export settings backup | Implemented in code | JSON from an allow-list (`SettingsBackup.export`) + copy to clipboard | Preferences only; secrets excluded by design |
+| Import settings backup | Implemented in code | Paste JSON → `SettingsBackup.parse` validates version/types/ranges → `SettingsBridge.writeValues` | Unknown or out-of-range keys are rejected and reported |
+| Reset to defaults | Implemented in code | Confirm dialog → defaults written + dashboard layout reset | Does not delete API keys, memory, reminders, chat history or feedback |
+| Every feature has its own on/off toggle | Implemented in code | Catalog toggles for theme, greeting, animations, analysis/simulation/engineering/tools modules, TTS, battery saver, context, emotion, feedback | Modules without a real implementation are absent instead of fake toggles |
+| Per-feature permissions and options | Partial | Calendar permission prompt on the dashboard, voice/pitch/widget options, module switches | A dedicated per-feature permission page is still pending (module 6/step 3 work) |
+| Changes apply instantly without restart | Implemented in code | All writes go through `AppSettings`; theme uses an activity rebuild only to repaint colours | — |
+
+New tests: `SettingsCatalogTest` (9) and `SettingsBackupTest` (10), taking the suite to **224**.
+CI for this step: run [50498035422](https://github.com/vishgyeee/Jarvis-/actions/runs/50498035422)
+passed `testDebugUnitTest`, `assembleDebug` and both artifact uploads. Device checks still open:
+search keyboard behaviour, backup copy/paste on a real phone, and theme repaint timing.
+
+Remaining from the 13-module spec: app lock + voice authentication (step 3), AI provider/model per task with
+fallback and usage tracking (step 4), Gmail OAuth (step 5), overlay bubble + broad accessibility phone
+control (step 6), memory/automation/plugins (step 7), plus service-backed integrations.
