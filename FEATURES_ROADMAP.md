@@ -211,4 +211,7 @@ All 13 items requested for the voice assistant, with the honest boundary of each
 
 New pure units are covered by `LanguagePolicyTest`, `EmotionEngineTest`, `VoicePickerTest`,
 `BatteryGuardTest` and `WakePhraseTest` (37 tests), bringing the suite to **187 passing tests** locally.
-CI result for this pass is recorded in the commit that follows the workflow run.
+CI for this pass: run [50491657063](https://github.com/vishgyeee/Jarvis-/actions/runs/50491657063) passed
+`testDebugUnitTest`, `assembleDebug` and both artifact uploads. Device checks that are still missing:
+Hindi/Hinglish recognition quality, TTS voice switching and preview, wake-phrase accuracy in a real
+room, battery-saver behaviour over a day, and emotion tone on a real conversation.

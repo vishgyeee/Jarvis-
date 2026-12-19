@@ -7,7 +7,7 @@ enable it and add your own provider key.
 The app is built as a single debug-installable APK (see [Build](#build)).
 
 > Status: functional prototype. Everything below exists in code, and CI builds a debug APK and runs the
-> unit tests (latest verified run for this voice pass is recorded in the roadmap). Device behaviour — voice, notifications, accessibility, reboot recovery,
+> unit tests (latest verified run 50491657063, 187 unit tests). Device behaviour — voice, notifications, accessibility, reboot recovery,
 > live provider calls — still needs testing on a real phone. The roadmap documents the honest state of
 > each feature.
 
