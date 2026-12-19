@@ -82,24 +82,24 @@ Status key: **Implemented in code** means a code path exists; it does not mean v
 | Area | Current status | Notes |
 |---|---|---|
 | Push-to-talk speech | Partial | Android SpeechRecognizer; device language/service support affects results. |
-| Background wake phrase | Partial | Foreground microphone service; not a dedicated always-on low-power wake-word engine. |
+| Background wake phrase | Partial | Foreground microphone service; not a dedicated always-on low-power wake-word engine. Since the 2026-12-19 completion pass, unmatched wake-phrase requests are answered by the consented cloud AI (not only fixed commands). |
 | Stop voice command | Implemented in code | "Ruko", "रुको" and "stop" are handled in the background service; interruption timing still needs device testing. |
 | Hindi/English selection | Partial | Selectable speech language; robust Hinglish and automatic language switching remain. |
 | Text-to-speech | Partial | Android TTS with Hindi locale and selectable Normal / Slow / Fast speech rate; background service reads the same saved rate. Voice selection and emotion remain. Device playback still needs testing. |
-| Basic phone commands | Implemented in code | Torch, volume, timer, alarm list, time/date, dialer, app launch, YouTube/search/Maps and selected system settings. |
-| Accessibility commands | Partial | Back/home/recents, scroll, read screen and tap visible text; requires user-enabled Accessibility and device testing. |
+| Basic phone commands | Implemented in code | Torch, volume, battery level, timer, alarm list, time/date, dialer, app launch, YouTube/search/Maps and selected system settings. Offline calculator ("25 plus 17", "10 percent of 250") and a spoken help command were added on 2026-12-19. |
+| Accessibility commands | Partial | Back/home/recents, scroll, read screen and tap visible text. Registration was fixed on 2026-12-19 (service exported, correct `android.accessibilityservice` meta-data name); still requires user-enabled Accessibility and device testing. |
 | Message / WhatsApp draft | Added in code | Opens a draft/composer only; user reviews and sends manually. |
 | Email draft | Added in code | Opens an email draft; user reviews and sends manually. |
 | Calendar event draft | Added in code | Opens a calendar insertion screen; user confirms date/time and saves. |
 | News / weather shortcuts | Added in code | Opens online information pages; no in-app live data integration yet. |
 | Camera / gallery shortcuts | Added in code | Opens installed apps; object/text recognition is still planned. |
-| AI provider chat | Partial | Provider API calls exist; model IDs, provider errors, quotas, privacy and backend key protection need review. |
-| Persistent conversation memory | Partial | Optional encrypted local chat history; preference learning and memory controls need more work. |
+| AI provider chat | Partial | One shared client (`AiClient`) and one prompt source (`AssistantPersona`). The Gemini path now uses `systemInstruction` and a supported model instead of a shut-down `gemini-2.0-flash` ID and a prefilled model turn. Model IDs are centralised and can be overridden per provider from the UI, with an AI connection test. Provider quotas and key protection still need review. |
+| Persistent conversation memory | Partial | Optional encrypted local chat history shared by chat and voice; long-term facts are user-entered with add/edit/delete/import/export and retention limits. Automatic preference learning remains planned. |
 | Routines / multi-step actions | Basic custom routine management plus voice-to-routine preview/save added in code | Users can create, list, edit, delete and invoke named routines with alarm-list, Google News and calendar-draft steps. The voice builder previews recognized supported steps before saving. Arbitrary app/action steps, reliable step orchestration and device testing remain planned. |
 | Smart-home / car / PC integration | Planned | Requires compatible authenticated services and companion software. |
 | Reminders, meetings and booking integrations | Local voice reminders with reboot recovery added in code | Relative-time reminders are stored in encrypted preferences and restored after BOOT_COMPLETED; a visible control requests Android 13+ notification permission. Android battery restrictions may delay inexact alarms; force-stop can defer boot broadcasts. Calendar/meeting drafts and external booking integrations remain partial/planned. |
-| Offline AI / low-battery mode | Planned | Basic offline commands and a real low-power wake-word engine are not yet implemented. |
-| CI debug APK | Implemented in CI | Latest workflow run for commit `ef6ce5b` succeeded; newer commits must pass their own run. |
+| Offline AI / low-battery mode | Partial | Offline command set now includes calculator, battery, time/date, help, torch/volume, alarms/timers/reminders, drafts and routines. No on-device LLM or low-power wake-word engine is included. |
+| CI debug APK | Implemented in CI | The workflow runs `testDebugUnitTest` and `assembleDebug`, then uploads the APK and the test report. A run for the latest commit is still required before quoting a green build. |
 | Real-device release testing | Not verified | Must be tested on the target phone before calling the app release-ready. |
 
 ### Safety and confirmation rules
@@ -126,6 +126,29 @@ The existing Android project has a basic activity, a command engine, an accessib
 ## Integrated implementation progress by original Jarvis area
 
 Advanced capabilities are tracked under the original product areas rather than as a second user-facing feature list. The engineering acceptance checklist remains in ADVANCED_FEATURES_SPEC.md. Long-Term Memory now has configurable retention limits (25, 50 or 100 items), duplicate-safe import, and clean export. Automated validation is pending for this change.
+
+### Completion pass — 2026-12-19
+
+What changed in this pass (code complete, device verification still pending):
+
+- Added `AiProviders` (single source of provider names, model IDs, key/model storage with validation),
+  `AiClient` (shared request bodies, HTTP requests and reply parsing), `AssistantPersona` (one system
+  instruction for chat, voice and research) and `Calculator` (offline spoken arithmetic).
+- Fixed the broken Gemini integration: `systemInstruction` instead of a fake prefilled model turn, and a
+  supported model instead of the shut-down `gemini-2.0-flash`. Model IDs can be changed in-app.
+- Background voice listening now answers free-form questions through the same consented provider path
+  instead of replying "command nahi aata".
+- `CommandEngine.handle` now reports whether a built-in command matched, so chat and voice fall back to
+  AI consistently; added battery, help and calculator commands and a Contacts-permission request flow.
+- Fixed accessibility registration in the manifest (exported service, correct meta-data name) and added
+  an app theme, launcher icon, `.gitignore` and an explicit release build type (R8 off).
+- CI now runs unit tests and uploads the test report alongside the APK.
+- Unit tests grew from 66 to 90 (calculator, persona prompt, provider model validation and provider
+  request/response parsing).
+
+Automated verification available in this environment: all Kotlin sources type-check and all 90 JVM unit
+tests pass. No Android SDK/device was available, so no APK was built here and no device behaviour was
+verified. CI (workflow above) is the first real build.
 
 ### Integrated verification status
 

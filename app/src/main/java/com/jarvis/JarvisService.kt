@@ -27,6 +27,11 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
         private const val NOTIFICATION_ID = 41
         private const val CHANNEL_ID = "jarvis_voice_channel"
         private const val MAX_CONSECUTIVE_RETRIES = 5
+
+        /** Lets the main screen show the real listening state after a restart. */
+        @Volatile
+        var isRunning: Boolean = false
+            private set
     }
 
     private var recognizer: SpeechRecognizer? = null
@@ -72,6 +77,7 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
 
         if (!running) {
             running = true
+            isRunning = true
             listenLoop()
         }
         return START_NOT_STICKY
@@ -148,7 +154,16 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
                         .substringAfter("jarvis")
                         .trim()
                     if (command.isNotBlank()) {
-                        engine.handle(command)
+                        val handled = try {
+                            engine.handle(command)
+                        } catch (_: Exception) {
+                            false
+                        }
+                        if (!handled) {
+                            // Free-form question: answer it with the consented cloud AI.
+                            askAi(command)
+                            return
+                        }
                     }
                 }
                 scheduleNextListen(500L)
@@ -186,6 +201,49 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
         } catch (_: IllegalStateException) {
             scheduleNextListen(1_000L)
         }
+    }
+
+    /**
+     * Answers a free-form question through the configured provider. Runs off the main thread
+     * and restarts listening only after the reply has been spoken.
+     */
+    private fun askAi(question: String) {
+        if (SafetyCenter.isKillSwitchActive(this)) {
+            stopListening()
+            stopSelf()
+            return
+        }
+        if (!SafetyCenter.isCloudAiAllowed(this)) {
+            speak("Boss, ye sawaal cloud AI ke bina nahi samajh paunga. Main screen par Cloud AI consent on karo.")
+            scheduleNextListen(2_000L)
+            return
+        }
+        val provider = AiProviders.selected(this)
+        if (!AiProviders.hasKey(this, provider)) {
+            speak("Boss, " + AiProviders.name(provider) + " ki API key nahi hai. Main screen par key daalo.")
+            scheduleNextListen(2_000L)
+            return
+        }
+        val prompt = question.take(500)
+        Thread {
+            val reply = try {
+                AiClient.ask(this, prompt)
+            } catch (_: Exception) {
+                null
+            }
+            handler.post {
+                if (!running) return@post
+                if (SafetyCenter.isKillSwitchActive(this)) return@post
+                speak(reply ?: "Boss, abhi AI se jawab nahi mila. Internet, API key aur model ID check karo.")
+                scheduleNextListen(2_500L)
+            }
+        }.start()
+    }
+
+    private fun speak(text: String) {
+        val clean = text.replace(Regex("\\s+"), " ").trim()
+        val spoken = if (clean.length <= 600) clean else clean.take(600).substringBeforeLast(' ') + ", ..."
+        tts?.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
     }
 
     private fun isStopCommand(command: String): Boolean {
@@ -245,6 +303,7 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
 
     private fun stopListening() {
         running = false
+        isRunning = false
         handler.removeCallbacksAndMessages(null)
         recognizer?.cancel()
         recognizer?.destroy()

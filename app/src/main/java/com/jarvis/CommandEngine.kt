@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.BatteryManager
 import android.os.Build
 import android.os.SystemClock
 import android.hardware.camera2.CameraCharacteristics
@@ -43,6 +44,8 @@ class CommandEngine(
         "वॉल्यूम" to "volume", "बढ़ाओ" to "badhao", "घटाओ" to "ghatao",
         "सर्च" to "search", "खोजो" to "dhundo", "ढूंढो" to "dhundo",
         "वाईफाई" to "wifi", "ब्लूटूथ" to "bluetooth",
+        "बैटरी" to "battery", "बैटरी कितनी" to "battery",
+        "मदद" to "madad", "हिसाब" to "hisab", "गणना" to "calculate",
         "तुम कौन हो" to "kaun ho", "आप कौन हो" to "kaun ho",
         "नमस्ते" to "namaste", "हेलो" to "namaste",
         "कितने बजे" to "kitne baje", "टाइम" to "time", "समय" to "time",
@@ -70,16 +73,21 @@ class CommandEngine(
         t.split(" ").filter { it.isNotBlank() && it !in fillers && it !in remove }
             .joinToString(" ")
 
-    fun handle(raw: String) {
+    /**
+     * Handles one voice/text command. Returns true when a built-in command matched and false
+     * when the caller should hand the request to the AI instead.
+     */
+    fun handle(raw: String): Boolean {
         if (SafetyCenter.isKillSwitchActive(context)) {
             SafetyCenter.record(context, "COMMAND_BLOCKED_KILL_SWITCH")
             onSay("Emergency stop active hai. Jarvis commands band hain.")
-            return
+            return true
         }
         SafetyCenter.record(context, "VOICE_COMMAND_RECEIVED")
         var t = raw.lowercase(Locale.ROOT)
         for ((from, to) in aliases) t = t.replace(from, to)
         t = t.replace(Regex("[.,!?।]"), " ").replace(Regex("\\s+"), " ").trim()
+        if (t.isBlank()) return false
 
         try {
             when {
@@ -88,6 +96,7 @@ class CommandEngine(
                 has(t, "routine", "रूटीन") -> runSavedRoutine(t)
                 has(t, "torch", "flashlight") -> setTorch(!has(t, "band", "off"))
                 has(t, "volume") -> changeVolume(!has(t, "ghatao", "kam", "down"))
+                has(t, "battery") -> tellBattery()
                 has(t, "remind") -> setReminder(t)
                 has(t, "timer") -> setTimer(t)
                 has(t, "alarm") -> {
@@ -139,7 +148,7 @@ class CommandEngine(
                     say("Bluetooth settings khol di.")
                 }
 
-                // ---------- Naye Accessibility commands ----------
+                // ---------- Accessibility commands ----------
                 has(t, "back") -> {
                     if (JarvisAccessibilityService.instance?.goBack() != null)
                         say("Peeche chala gaya, Boss.")
@@ -157,25 +166,25 @@ class CommandEngine(
                 }
                 has(t, "scroll") -> {
                     val svc = JarvisAccessibilityService.instance
-                    if (svc == null) { accessibilityOffMessage(); return }
+                    if (svc == null) { accessibilityOffMessage(); return true }
                     svc.scroll(!has(t, "upar"))
                     say(if (has(t, "upar")) "Upar scroll kar diya." else "Neeche scroll kar diya.")
                 }
                 has(t, "padho") -> {
                     val svc = JarvisAccessibilityService.instance
-                    if (svc == null) { accessibilityOffMessage(); return }
+                    if (svc == null) { accessibilityOffMessage(); return true }
                     say(svc.readScreen())
                 }
                 has(t, "dabao") -> {
                     if (SafetyCenter.evaluate(context, "accessibility_tap") != SafetyCenter.Decision.ALLOW) {
                         SafetyCenter.record(context, "ACCESSIBILITY_TAP_BLOCKED_APPROVAL_REQUIRED")
                         say("Safety ke liye screen par tap karne wala action abhi roka hai. Iske liye exact action ka approval flow chahiye.")
-                        return
+                        return true
                     }
                     val svc = JarvisAccessibilityService.instance
-                    if (svc == null) { accessibilityOffMessage(); return }
+                    if (svc == null) { accessibilityOffMessage(); return true }
                     val target = query(t, "dabao")
-                    if (target.isEmpty()) { say("Kya dabaun, Boss?"); return }
+                    if (target.isEmpty()) { say("Kya dabaun, Boss?"); return true }
                     val ok = svc.tapByText(target)
                     say(if (ok) "$target dabaya." else "$target nahi mila screen par.")
                 }
@@ -189,13 +198,25 @@ class CommandEngine(
                         say("Google par $q dhundh raha hoon.")
                     }
                 }
+
+                // ---------- Offline helpers ----------
+                has(t, "calculate", "hisab", "plus", "minus", "into", "times", "divided by",
+                    "percent of", "jod", "guna", "bhag") -> {
+                    val answer = Calculator.evaluate(t) ?: return false
+                    say("Jawab $answer hai, Boss.")
+                }
+                has(t, "kya kar sakte ho", "kya kar sakta hai", "kya kar sakti ho", "commands batao") ||
+                    t.trim() in setOf("help", "jarvis help", "madad", "help me") ->
+                    sayHelp()
+
                 has(t, "kaun ho") -> say("Main Jarvis hoon, Boss. Aapka personal assistant.")
                 has(t, "namaste") -> say("Namaste Boss, kya hukm hai?")
-                else -> say("Boss, ye command mujhe abhi nahi aata.")
+                else -> return false
             }
         } catch (e: Exception) {
             say("Boss, ye kaam nahi ho paya: ${e.message}")
         }
+        return true
     }
 
     // Starter multi-step routine. Android keeps opened screens in the back stack;
@@ -476,6 +497,21 @@ class CommandEngine(
         say("Calendar event ka draft khol diya. Date aur time check karke save karna.")
     }
 
+    private fun tellBattery() {
+        val manager = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        val level = manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+        if (level in 0..100) say("Battery $level percent hai, Boss.")
+        else say("Boss, is phone par battery level nahi mil raha.")
+    }
+
+    private fun sayHelp() {
+        say(
+            "Boss, main torch, volume, battery, alarm, timer, reminder, call, message, email, " +
+                "calendar, news, weather, apps, Wi-Fi, Bluetooth aur screen controls chala sakta hoon. " +
+                "Hisaab bhi kar sakta hoon, jaise 25 plus 17. Baaki sawaalon ke liye cloud AI on karo."
+        )
+    }
+
     private fun dial(number: String) {
         context.startActivity(
             Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
@@ -491,16 +527,21 @@ class CommandEngine(
         if (name.isEmpty()) { say("Kisko call karun, Boss?"); return }
         var found: String? = null
         var foundName = ""
-        val c = context.contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            arrayOf(
-                ContactsContract.CommonDataKinds.Phone.NUMBER,
-                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
-            ),
-            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?",
-            arrayOf("%$name%"), null
-        )
-        c?.use { if (it.moveToFirst()) { found = it.getString(0); foundName = it.getString(1) } }
+        try {
+            val c = context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
+                ),
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?",
+                arrayOf("%$name%"), null
+            )
+            c?.use { if (it.moveToFirst()) { found = it.getString(0); foundName = it.getString(1) } }
+        } catch (_: SecurityException) {
+            say("Boss, contacts padhne ki permission nahi hai. Settings mein Jarvis ko Contacts permission do, ya number bolkar call karwao.")
+            return
+        }
         val number = found
         if (number == null) say("$name naam ka contact nahi mila.")
         else { say("$foundName mil gaya."); dial(number) }
