@@ -268,3 +268,22 @@ search keyboard behaviour, backup copy/paste on a real phone, and theme repaint 
 Remaining from the 13-module spec: app lock + voice authentication (step 3), AI provider/model per task with
 fallback and usage tracking (step 4), Gmail OAuth (step 5), overlay bubble + broad accessibility phone
 control (step 6), memory/automation/plugins (step 7), plus service-backed integrations.
+
+
+### Step 3 of the new build order — security & privacy (2026-12-19)
+
+| Spec item | Status | What exists | Boundary |
+|---|---|---|---|
+| App lock (PIN / fingerprint / face) | Implemented in code | `AppLockPolicy` + `AppLockManager` + `LockActivity`: salted PBKDF2 PIN, 5-attempt/30s lockout, 5-minute session, `KeyguardManager` device-credential unlock | Uses the phone's own biometric/credential through Keyguard; no separate in-app fingerprint SDK |
+| Voice authentication for sensitive commands | Implemented in code (passphrase gate) | `VoiceAuthPolicy` + `VoiceAuthStore` + `SafetyCenter.evaluate` deny sensitive actions without a fresh session; 3 attempts then 1-minute lockout | **Not a voiceprint**: an identical phrase from another person also passes. Clearly labelled everywhere |
+| Encrypted storage for tokens and API keys | Implemented in code | EncryptedSharedPreferences (AES-256) for keys, PIN hash, passphrase hash, approvals, log | A rooted/compromised device can still extract data from a running app |
+| Confirmation for sensitive actions | Implemented in code | `SafetyCenter` approval tokens + voice-auth session requirement | Coverage grows as new actions are added |
+| Full activity log, viewable and exportable | Implemented in code | Settings → Activity log (view) and Export activity log (clipboard) | Bounded to 100 event labels; no message bodies |
+| Clear data / delete memory | Implemented in code | Settings → Clear data removes memory facts, chat history and feedback ratings | Reminders and the document vault are cleared from their own screens |
+| Permission manager | Implemented in code | `PermissionManagerActivity` with real grant status for mic, contacts, notifications, calendar, accessibility, overlay, battery optimization | Reports and deep-links only; Android still asks the user |
+| Per-app control list | Implemented in code | `AppControlActivity` + `AppControlStore`; `CommandEngine.openApp` enforces it; banking/UPI/wallet packages always blocked | Enforcement is on Jarvis-driven opens now; accessibility-driven taps will use the same store in step 6 |
+
+New tests: `AppLockPolicyTest` (9), `VoiceAuthPolicyTest` (9), `AppControlPolicyTest` (7) → suite **249**.
+Also: settings backup still exports none of these security keys (a test enforces that).
+Remaining from the 13-module spec: AI provider/model routing + usage (step 4), Gmail OAuth (step 5),
+overlay bubble + broad accessibility control (step 6), memory/automation/plugins (step 7).

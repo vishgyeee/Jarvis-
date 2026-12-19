@@ -117,7 +117,8 @@ class SettingsBackupTest {
 
     @Test fun secretLookingFieldsAreNeverInTheAllowList() {
         val keys = SettingsBackup.fieldKeys().map { it.lowercase() }
-        listOf("key", "password", "token", "history", "memory", "reminder", "vault", "chat").forEach { bad ->
+        listOf("key", "password", "token", "history", "memory", "reminder", "vault", "chat",
+            "lock", "auth", "pin", "phrase").forEach { bad ->
             assertTrue("secret key leaked: $bad", keys.none { it.contains(bad) })
         }
     }

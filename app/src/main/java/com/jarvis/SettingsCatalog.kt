@@ -13,6 +13,7 @@ object SettingsCatalog {
         VOICE("voice", "VOICE & LANGUAGE", listOf("voice", "bolo", "language", "hindi", "english", "hinglish", "tts", "pitch")),
         CONVERSATION("conversation", "CONVERSATION & TONE", listOf("personality", "tone", "emotion", "context", "memory")),
         LEARNING("learning", "LEARNING", listOf("feedback", "learning", "ratings", "thumbs", "reset")),
+        SECURITY("security", "SECURITY", listOf("lock", "pin", "voice auth", "permission", "app control", "security")),
         AI("ai", "AI MODEL", listOf("ai", "model", "provider", "claude", "gemini", "openrouter", "api")),
         PRIVACY("privacy", "PRIVACY & BACKUP", listOf("privacy", "backup", "export", "import", "log", "data", "reset")),
         ABOUT("about", "ABOUT", listOf("about", "version", "help", "info"))
@@ -58,6 +59,14 @@ object SettingsCatalog {
     const val AI_STATUS = "ai_status"
     const val AI_TEST = "ai_test"
 
+    const val APP_LOCK = "app_lock"
+    const val LOCK_NOW = "lock_now"
+    const val VOICE_AUTH = "voice_auth"
+    const val PERMISSIONS = "permissions"
+    const val APP_CONTROL = "app_control"
+    const val LOG_EXPORT = "log_export"
+    const val CLEAR_DATA = "clear_data"
+
     const val ACTIVITY_LOG = "activity_log"
     const val SETTINGS_SUMMARY = "settings_summary"
     const val BACKUP_EXPORT = "backup_export"
@@ -95,7 +104,15 @@ object SettingsCatalog {
         Entry(AI_STATUS, Section.AI, "Provider & model", "Selected provider, model, key status", Kind.INFO),
         Entry(AI_TEST, Section.AI, "AI connection test / key manage", "Main screen par", Kind.ACTION),
 
+        Entry(APP_LOCK, Section.SECURITY, "App lock (PIN)", "4-8 digit PIN, salted hash", Kind.ACTION),
+        Entry(LOCK_NOW, Section.SECURITY, "Lock Jarvis now", "Turant lock karo", Kind.ACTION),
+        Entry(VOICE_AUTH, Section.SECURITY, "Voice authentication", "Sensitive actions ke liye passphrase", Kind.TOGGLE),
+        Entry(PERMISSIONS, Section.SECURITY, "Permission manager", "Mic, contacts, calendar, accessibility, overlay", Kind.ACTION),
+        Entry(APP_CONTROL, Section.SECURITY, "Per-app control list", "Kaun sa app Jarvis chala sakta hai", Kind.ACTION),
+
         Entry(ACTIVITY_LOG, Section.PRIVACY, "Activity log", "Local event labels", Kind.ACTION),
+        Entry(LOG_EXPORT, Section.PRIVACY, "Export activity log", "Clipboard mein copy karo", Kind.ACTION),
+        Entry(CLEAR_DATA, Section.PRIVACY, "Clear data (memory + history + feedback)", "Delete karo, keys safe", Kind.ACTION),
         Entry(SETTINGS_SUMMARY, Section.PRIVACY, "My settings summary", "Export ke liye text", Kind.ACTION),
         Entry(BACKUP_EXPORT, Section.PRIVACY, "Export settings backup", "JSON — API keys kabhi nahi", Kind.ACTION),
         Entry(BACKUP_IMPORT, Section.PRIVACY, "Import settings backup", "Paste JSON aur apply karo", Kind.ACTION),

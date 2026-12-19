@@ -91,6 +91,42 @@ class CommandEngine(
 
         try {
             when {
+                // Voice authentication: the owner speaks the secret passphrase to unlock
+                // sensitive actions for a few minutes.
+                has(t, "voice verify", "voice password", "voice auth", "awaaz verify", "vaani verify") -> {
+                    val spoken = t
+                        .replace("voice verify", " ")
+                        .replace("voice password", " ")
+                        .replace("voice auth", " ")
+                        .replace("awaaz verify", " ")
+                        .replace("vaani verify", " ")
+                        .trim()
+                    when (VoiceAuthStore.verify(context, spoken)) {
+                        VoiceAuthPolicy.Result.MATCHED ->
+                            say("Voice authentication pass. Agle " +
+                                (VoiceAuthPolicy.SESSION_MS / 60_000) + " minute sensitive actions allowed hain.")
+                        VoiceAuthPolicy.Result.LOCKED_OUT ->
+                            say("Bahut zyada galat koshishein. Ek minute baad try karo.")
+                        VoiceAuthPolicy.Result.UNUSABLE_PHRASE ->
+                            say("Pehle Settings mein voice passphrase set karo.")
+                        VoiceAuthPolicy.Result.MISMATCH ->
+                            say("Passphrase match nahi hui. Koshishein baaki: " +
+                                VoiceAuthStore.attemptsRemaining(context) + ".")
+                    }
+                }
+                has(t, "lock jarvis", "jarvis lock", "lock karo", "app lock") && !has(t, "unlock") -> {
+                    AppLockManager.lockNow(context)
+                    VoiceAuthStore.clearSession(context)
+                    say("Jarvis lock kar diya.")
+                    try {
+                        context.startActivity(
+                            Intent(context, LockActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (_: Exception) {
+                        // The app may be in the background; the lock still applies next launch.
+                    }
+                }
                 // Dashboard commands run before the generic app/settings matchers so
                 // "dashboard kholo", "aaj ke tasks" and "theme badlo" stay unambiguous.
                 DashboardVoice.isDashboardCommand(t) -> runDashboardVoice(t)
@@ -394,7 +430,14 @@ class CommandEngine(
             label.contains(name) || (label.length >= 3 && name.contains(label))
         }
         if (match == null) { say("$name naam ka app nahi mila, Boss."); return }
-        val launch = pm.getLaunchIntentForPackage(match.activityInfo.packageName)
+        val targetPackage = match.activityInfo.packageName
+        if (!AppControlStore.isControlAllowed(context, targetPackage)) {
+            SafetyCenter.record(context, "APP_CONTROL_BLOCKED")
+            say("Boss, " + match.loadLabel(pm) + " aapne Jarvis ke liye allow nahi kiya. " +
+                AppControlStore.reason(context, targetPackage) + ".")
+            return
+        }
+        val launch = pm.getLaunchIntentForPackage(targetPackage)
         if (launch != null) {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(launch)

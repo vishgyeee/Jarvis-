@@ -73,6 +73,15 @@
             android:name=".SettingsActivity"
             android:exported="false" />
         <activity
+            android:name=".LockActivity"
+            android:exported="false" />
+        <activity
+            android:name=".PermissionManagerActivity"
+            android:exported="false" />
+        <activity
+            android:name=".AppControlActivity"
+            android:exported="false" />
+        <activity
             android:name=".MainActivity"
             android:exported="true">
             <intent-filter>

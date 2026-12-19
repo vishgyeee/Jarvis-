@@ -13,6 +13,8 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import java.util.Locale
 
 /**
@@ -146,6 +148,16 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
         SettingsCatalog.Section.CONVERSATION ->
             "Emotion detection sirf shabdon se andaza lagata hai; awaaz ka tone ya chehra " +
                 "nahi padha jaata."
+        SettingsCatalog.Section.SECURITY -> buildString {
+            append("App lock: ").append(if (AppLockManager.isEnabled(this@SettingsActivity)) "ON" else "OFF")
+            append(" • Voice auth: ").append(if (VoiceAuthStore.isEnabled(this@SettingsActivity)) "ON" else "OFF")
+            append(" • Apps Jarvis chala sakta hai: ")
+            if (AppControlStore.allowAll(this@SettingsActivity)) {
+                append("sab (banking/UPI chhod kar)")
+            } else {
+                append(AppControlStore.allowed(this@SettingsActivity).size).append(" chune hue")
+            }
+        }
         SettingsCatalog.Section.PRIVACY ->
             "Settings summary, activity log aur backup sab local hain. Import sirf allowed keys likhta hai."
         else -> null
@@ -162,6 +174,7 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
         SettingsCatalog.CONTEXT -> AppSettings.isConversationContextEnabled(this)
         SettingsCatalog.EMOTION -> AppSettings.isEmotionDetectionEnabled(this)
         SettingsCatalog.FEEDBACK -> AppSettings.isFeedbackEnabled(this)
+        SettingsCatalog.VOICE_AUTH -> VoiceAuthStore.isEnabled(this)
         SettingsCatalog.MODULE_ANALYSIS -> SettingsBridge.isModuleEnabled(this, SettingsBridge.MODULE_ANALYSIS)
         SettingsCatalog.MODULE_SIMULATION -> SettingsBridge.isModuleEnabled(this, SettingsBridge.MODULE_SIMULATION)
         SettingsCatalog.MODULE_ENGINEERING -> SettingsBridge.isModuleEnabled(this, SettingsBridge.MODULE_ENGINEERING)
@@ -188,6 +201,14 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
             SettingsCatalog.FEEDBACK -> {
                 AppSettings.setFeedbackEnabled(this, checked)
                 renderList()
+            }
+            SettingsCatalog.VOICE_AUTH -> {
+                if (checked) {
+                    setVoicePassphrase()
+                } else {
+                    VoiceAuthStore.disable(this)
+                    JarvisUi.toast(this, "Voice authentication off ho gayi.")
+                }
             }
             SettingsCatalog.MODULE_ANALYSIS -> SettingsBridge.setModuleEnabled(this, SettingsBridge.MODULE_ANALYSIS, checked)
             SettingsCatalog.MODULE_SIMULATION -> SettingsBridge.setModuleEnabled(this, SettingsBridge.MODULE_SIMULATION, checked)
@@ -269,6 +290,35 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
                 JarvisUi.toast(this, "Learning data reset ho gaya.")
             }
             SettingsCatalog.AI_TEST -> startActivity(Intent(this, MainActivity::class.java))
+            SettingsCatalog.APP_LOCK -> setupAppLock()
+            SettingsCatalog.LOCK_NOW -> {
+                AppLockManager.lockNow(this)
+                VoiceAuthStore.clearSession(this)
+                if (!AppLockManager.hasPin(this)) {
+                    JarvisUi.toast(this, "PIN set nahi hai — pehle App lock se PIN banao.")
+                } else {
+                    startActivity(Intent(this, LockActivity::class.java))
+                }
+            }
+            SettingsCatalog.PERMISSIONS -> startActivity(Intent(this, PermissionManagerActivity::class.java))
+            SettingsCatalog.APP_CONTROL -> startActivity(Intent(this, AppControlActivity::class.java))
+            SettingsCatalog.LOG_EXPORT -> exportActivityLog()
+            SettingsCatalog.CLEAR_DATA -> confirm(
+                "Data delete karna hai?",
+                "Local memory facts, chat history aur feedback ratings delete ho jayenge. " +
+                    "API keys, reminders aur vault safe rahenge."
+            ) {
+                LongTermMemory.clear(this)
+                FeedbackStore.clear(this)
+                try {
+                    securePrefs().edit().remove("chat_history").apply()
+                } catch (_: Exception) {
+                    // Nothing to delete.
+                }
+                SafetyCenter.record(this, "USER_DATA_CLEARED")
+                renderList()
+                JarvisUi.toast(this, "Memory, chat history aur feedback delete ho gaya.")
+            }
             SettingsCatalog.ACTIVITY_LOG -> {
                 val lines = SafetyCenter.activityLog(this)
                 JarvisUi.dialog(
@@ -313,6 +363,73 @@ class SettingsActivity : Activity(), TextToSpeech.OnInitListener {
                 "aur kill switch.\n" +
                 "Data: encrypted local storage. Cloud AI sirf aapke consent par, backup mein secrets nahi."
         else -> ""
+    }
+
+    // -------------------------------------------------------------- security
+
+    private fun securePrefs() = EncryptedSharedPreferences.create(
+        this,
+        "jarvis_secure",
+        MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+    )
+
+    private fun setupAppLock() {
+        val context = this
+        val field = JarvisUi.field(context, "Naya PIN (4-8 digit)").apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            maxLines = 1
+        }
+        AlertDialog.Builder(context)
+            .setTitle("App lock PIN")
+            .setMessage(AppLockPolicy.describe())
+            .setView(field)
+            .setPositiveButton("SET PIN") { _, _ ->
+                val pin = field.text?.toString().orEmpty()
+                if (!AppLockManager.setPin(context, pin)) {
+                    JarvisUi.toast(context, "PIN 4-8 digits ka hona chahiye.")
+                } else {
+                    JarvisUi.toast(context, "App lock on ho gaya. Agli baar PIN maangega.")
+                    renderList()
+                }
+            }
+            .setNeutralButton("REMOVE LOCK") { _, _ ->
+                AppLockManager.disable(context)
+                JarvisUi.toast(context, "App lock hata diya.")
+                renderList()
+            }
+            .setNegativeButton("CANCEL", null)
+            .showJarvis3D()
+    }
+
+    private fun setVoicePassphrase() {
+        val context = this
+        val field = JarvisUi.field(context, "Secret passphrase (3-12 shabd)", multiline = false)
+        AlertDialog.Builder(context)
+            .setTitle("Voice authentication")
+            .setMessage(VoiceAuthPolicy.describe())
+            .setView(field)
+            .setPositiveButton("SET") { _, _ ->
+                val phrase = field.text?.toString().orEmpty()
+                if (!VoiceAuthStore.setPhrase(context, phrase)) {
+                    JarvisUi.toast(context, "Passphrase 3-12 shabd ka hona chahiye (8+ characters).")
+                } else {
+                    JarvisUi.toast(context, "Voice authentication on. Sensitive action se pehle passphrase bolo.")
+                }
+                renderList()
+            }
+            .setNegativeButton("CANCEL", null)
+            .showJarvis3D()
+    }
+
+    private fun exportActivityLog() {
+        val context = this
+        val log = SafetyCenter.activityLog(context)
+        val text = if (log.isEmpty()) "Abhi koi activity record nahi hai." else log.joinToString("\n")
+        val clipboard = getSystemService(ClipboardManager::class.java)
+        clipboard?.setPrimaryClip(ClipData.newPlainText("Jarvis activity log", text))
+        JarvisUi.dialog(context, "Activity log copied", text.take(3000))
     }
 
     // ---------------------------------------------------------------- backup

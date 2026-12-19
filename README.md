@@ -7,7 +7,7 @@ enable it and add your own provider key.
 The app is built as a single debug-installable APK (see [Build](#build)).
 
 > Status: functional prototype. Everything below exists in code, and CI builds a debug APK and runs the
-> unit tests (latest verified run 50498035422, 224 unit tests). Device behaviour — voice, notifications, accessibility, reboot recovery,
+> unit tests (latest verified run is recorded in the roadmap; 249 unit tests). Device behaviour — voice, notifications, accessibility, reboot recovery,
 > live provider calls — still needs testing on a real phone. The roadmap documents the honest state of
 > each feature.
 
@@ -137,6 +137,28 @@ request to `main`, then uploads the **Jarvis-APK** artifact (and the test report
 
 ---
 
+## Security features (2026-12-19 pass)
+
+- **App lock** (`AppLockPolicy`, `AppLockManager`, `LockActivity`) — 4–8 digit PIN stored only as a
+  salted PBKDF2 hash, 5-attempt lockout with a 30 second cooldown, 5 minute unlock session, and the
+  phone's own lock (PIN / pattern / password / attached fingerprint or face) as an alternative via
+  `KeyguardManager`. The chat UI is never built before a successful unlock, and Back does not bypass it.
+- **Voice authentication** (`VoiceAuthPolicy`, `VoiceAuthStore`) — an optional secret passphrase
+  (3–12 words) whose hash is stored locally. Sensitive actions (send / call / delete / pay …) are
+  refused by `SafetyCenter.evaluate` until the owner speaks the passphrase for a 3 minute session.
+  **Honest limit:** this checks *what was said*, not a voiceprint — a stranger reading the same
+  phrase would pass. The UI and roadmap say so.
+- **Permission manager** (`PermissionManagerActivity`) — real status of microphone, contacts,
+  notifications, calendar, accessibility service, overlay and battery optimization, each opening the
+  correct Android screen. Nothing is requested without a tap.
+- **Per-app control list** (`AppControlPolicy`, `AppControlStore`, `AppControlActivity`) — choose all
+  apps, or only a ticked list. Banking / UPI / wallet packages are blocked from automated control in
+  every mode, and `CommandEngine.openApp` refuses blocked apps with a spoken reason.
+- **Data controls** — export the activity log to the clipboard, and clear local memory + chat history
+  + feedback ratings from Settings without touching API keys.
+
+---
+
 ## Safety model
 
 - **Deny-by-default action policy.** `SafetyCenter` allow-lists reversible navigation actions; unknown
@@ -172,6 +194,9 @@ request to `main`, then uploads the **Jarvis-APK** artifact (and the test report
 | `PromptInjectionShield.kt`, `ResearchRepository.kt`, `Jarvis3DStyle.kt` | Untrusted-content handling, research, styling |
 | `DashboardActivity.kt`, `JarvisRadarView.kt`, `Jarvis3DButton.kt`, `JarvisUi.kt` | Control deck, animated hero, Canvas 3D-styled buttons, shared screen kit (dark + light palettes) |
 | `DashboardWidgets.kt`, `DashboardVoice.kt`, `SystemStatus.kt`, `CalendarReader.kt` | Widget order/visibility model, voice → dashboard actions, battery/network/storage reader, CalendarContract reader |
+| `AppLockPolicy.kt`, `AppLockManager.kt`, `LockActivity.kt` | PIN hashing/lockout rules, encrypted lock storage, lock screen |
+| `VoiceAuthPolicy.kt`, `VoiceAuthStore.kt` | Voice passphrase rules + hashed storage and session gate |
+| `AppControlPolicy.kt`, `AppControlStore.kt`, `AppControlActivity.kt`, `PermissionManagerActivity.kt` | Per-app allow-list (banking blocked) and permission manager |
 | `AnalysisEngine.kt`, `EngineeringAssistant.kt`, `ScenarioSimulator.kt`, `InputParsing.kt` | Pure analysis/prediction, engineering formulae, what-if simulations, input validation |
 | `ConversationManager.kt`, `Personality.kt` | Small talk + follow-up context, personality profiles |
 | `LanguagePolicy.kt`, `EmotionEngine.kt`, `VoicePicker.kt`, `BatteryGuard.kt`, `WakePhrase.kt` | Hindi/English/Hinglish routing, text emotion → tone, TTS voice selection, battery-aware listening, wake-phrase parsing |
@@ -185,13 +210,14 @@ request to `main`, then uploads the **Jarvis-APK** artifact (and the test report
 gradle testDebugUnitTest
 ```
 
-224 unit tests cover the pure safety/planning logic (`AdvancedFeatureEngineTest`, `ResearchRepositoryTest`),
+249 unit tests cover the pure safety/planning logic (`AdvancedFeatureEngineTest`, `ResearchRepositoryTest`),
 the calculator, the shared persona prompt, provider model validation and request/response handling
 (`AiClientTest` uses a real `org.json` implementation on the JVM), plus the new engines:
 `AnalysisEngineTest`, `EngineeringAssistantTest`, `ScenarioSimulatorTest`, `ConversationManagerTest`,
 `PersonalityTest`, `FeedbackPolicyTest`, `InputParsingTest`, `LanguagePolicyTest`, `EmotionEngineTest`,
 `VoicePickerTest`, `BatteryGuardTest`, `WakePhraseTest`, `DashboardWidgetsTest` and
-`DashboardVoiceTest`, `SettingsCatalogTest` and `SettingsBackupTest`.
+`DashboardVoiceTest`, `SettingsCatalogTest`, `SettingsBackupTest`, `AppLockPolicyTest`, `VoiceAuthPolicyTest` and
+`AppControlPolicyTest`.
 
 Not covered by automated tests: anything that needs a device — speech recognition, TTS, notifications,
 reboot recovery, accessibility behaviour, and real provider calls.

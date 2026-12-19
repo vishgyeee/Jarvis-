@@ -78,6 +78,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // App lock gate: the chat UI is never built before a successful unlock.
+        if (AppLockManager.isLockRequired(this)) {
+            startActivity(Intent(this, LockActivity::class.java))
+            finish()
+            return
+        }
         tts = TextToSpeech(this, this)
         val prefs = securePrefs()
         provider = AiProviders.selected(this)
