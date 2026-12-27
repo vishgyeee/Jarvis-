@@ -288,3 +288,29 @@ No telemetry, no analytics and no bundled API keys. The only network calls are t
 configure, Wikipedia/Crossref for Deep Research, and pages you explicitly open. See
 [FEATURES_ROADMAP.md](FEATURES_ROADMAP.md) for per-feature status and
 [ADVANCED_FEATURES_SPEC.md](ADVANCED_FEATURES_SPEC.md) for the safety acceptance criteria.
+
+
+## Architecture and development
+
+The repository is being migrated incrementally from its original single Android application module
+to a layered, testable architecture. The first foundation change introduces:
+
+- `:core:common`: Android-independent result and safe error contracts.
+- Hilt application component and a central injectable coroutine-dispatcher contract.
+- Jetpack Compose Material 3, a shared Jarvis theme and reusable panel surface.
+- CI execution for both Android unit tests and the independent core module tests.
+
+Existing screens and services are intentionally kept working during this foundation phase. They are
+not yet fully migrated to Compose or feature modules. New feature work should put business rules in
+domain code, persistence and network access behind repositories, and Android framework integration
+inside platform adapters.
+
+### Build in GitHub Actions
+
+Every push and pull request targeting `main` runs unit tests, assembles the debug APK and uploads
+the APK plus test reports as workflow artifacts. No local PC or Android Studio is required for CI.
+The debug APK can be downloaded from the successful workflow run's **Artifacts** section and installed
+on an Android phone after enabling installation for the browser or file manager used to open it.
+
+A green CI run verifies compilation, automated tests and APK assembly only. It does not verify
+microphone, accessibility, overlay, notification, battery or OEM-specific behaviour on a physical phone.
