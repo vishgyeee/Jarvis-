@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -27,6 +28,11 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
         private const val NOTIFICATION_ID = 41
         private const val CHANNEL_ID = "jarvis_voice_channel"
         private const val MAX_CONSECUTIVE_RETRIES = 5
+
+        /** Lets the main screen show the real listening state after a restart. */
+        @Volatile
+        var isRunning: Boolean = false
+            private set
     }
 
     private var recognizer: SpeechRecognizer? = null
@@ -72,6 +78,7 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
 
         if (!running) {
             running = true
+            isRunning = true
             listenLoop()
         }
         return START_NOT_STICKY
@@ -142,13 +149,33 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
                     return
                 }
 
-                if (heard.contains("jarvis") || heard.contains("जार्विस")) {
-                    val command = heard
-                        .replace("जार्विस", "jarvis")
-                        .substringAfter("jarvis")
-                        .trim()
-                    if (command.isNotBlank()) {
-                        engine.handle(command)
+                val wakeCommand = WakePhrase.extractCommand(heard)
+                if (wakeCommand != null) {
+                    run {
+                        val command = wakeCommand
+                        val handled = try {
+                            engine.handle(command)
+                        } catch (_: Exception) {
+                            false
+                        }
+                        if (!handled) {
+                            // Small talk is answered locally, without waking the cloud model.
+                            val smallTalk = ConversationManager.localIntent(command)
+                            if (smallTalk != null) {
+                                val profile = Personality.fromIndex(AppSettings.personalityIndex(this@JarvisService))
+                                val reply = ConversationManager.localReply(
+                                    smallTalk, profile,
+                                    java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY),
+                                    command.length + smallTalk.ordinal
+                                )
+                                speak(reply)
+                                scheduleNextListen(1_200L)
+                                return
+                            }
+                            // Free-form question: answer it with the consented cloud AI.
+                            askAi(command)
+                            return
+                        }
                     }
                 }
                 scheduleNextListen(500L)
@@ -162,8 +189,8 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
-        val useHindi = securePrefs.getBoolean("hindi", true)
-        val speechLanguage = if (useHindi) "hi-IN" else "en-IN"
+        val mode = LanguagePolicy.fromIndex(AppSettings.languageMode(this))
+        val speechLanguage = LanguagePolicy.recognitionTag(mode)
         val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(
                 RecognizerIntent.EXTRA_LANGUAGE_MODEL,
@@ -188,6 +215,72 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    /**
+     * Answers a free-form question through the configured provider. Runs off the main thread
+     * and restarts listening only after the reply has been spoken.
+     */
+    private fun askAi(question: String) {
+        if (SafetyCenter.isKillSwitchActive(this)) {
+            stopListening()
+            stopSelf()
+            return
+        }
+        if (!SafetyCenter.isCloudAiAllowed(this)) {
+            speak("Boss, ye sawaal cloud AI ke bina nahi samajh paunga. Main screen par Cloud AI consent on karo.")
+            scheduleNextListen(2_000L)
+            return
+        }
+        val provider = AiProviders.selected(this)
+        if (!AiProviders.hasKey(this, provider)) {
+            speak("Boss, " + AiProviders.name(provider) + " ki API key nahi hai. Main screen par key daalo.")
+            scheduleNextListen(2_000L)
+            return
+        }
+        val prompt = question.take(500)
+        val guidance = if (AppSettings.isEmotionDetectionEnabled(this)) EmotionEngine.guidance(prompt) else null
+        Thread {
+            val reply = try {
+                AiClient.ask(this, prompt, guidance = guidance)
+            } catch (_: Exception) {
+                null
+            }
+            handler.post {
+                if (!running) return@post
+                if (SafetyCenter.isKillSwitchActive(this)) return@post
+                speak(reply ?: "Boss, abhi AI se jawab nahi mila. Internet, API key aur model ID check karo.")
+                scheduleNextListen(2_500L)
+            }
+        }.start()
+    }
+
+    private fun speak(text: String) {
+        val engine = tts ?: return
+        val clean = text.replace(Regex("\\s+"), " ").trim()
+        val spokenText = if (clean.length <= 600) clean else clean.take(600).substringBeforeLast(' ') + ", ..."
+        val mode = LanguagePolicy.fromIndex(AppSettings.languageMode(this))
+        val parts = LanguagePolicy.script(spokenText, mode)
+        if (parts.isEmpty()) return
+        engine.setPitch(AppSettings.voicePitch(this))
+        var first = true
+        for (part in parts) {
+            val result = engine.setLanguage(localeFor(part.languageTag))
+            if (result == TextToSpeech.LANG_MISSING_DATA ||
+                result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                engine.setLanguage(Locale.US)
+            }
+            engine.speak(
+                part.text,
+                if (first) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
+                null,
+                "jarvis"
+            )
+            first = false
+        }
+    }
+
+    private fun localeFor(tag: String): Locale =
+        if (tag.lowercase(Locale.ROOT).startsWith("en")) Locale("en", "IN") else Locale("hi", "IN")
+
     private fun isStopCommand(command: String): Boolean {
         val normalized = command
             .lowercase(Locale.ROOT)
@@ -200,9 +293,34 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
             normalized == "jarvis stop"
     }
 
+    /** Battery-aware scheduling: slows down and finally stops always-listening when low. */
     private fun scheduleNextListen(delayMs: Long) {
         handler.removeCallbacksAndMessages(null)
-        if (running) handler.postDelayed({ listenLoop() }, delayMs)
+        if (!running) return
+        val advice = batteryAdvice()
+        if (!advice.allowBackgroundListening) {
+            SafetyCenter.record(this, "VOICE_STOPPED_LOW_BATTERY")
+            speak(advice.message + " Main screen se dobara chalu kar sakte ho.")
+            stopListening()
+            stopSelf()
+            return
+        }
+        handler.postDelayed({ listenLoop() }, BatteryGuard.scaleDelay(delayMs, advice))
+    }
+
+    private fun batteryAdvice(): BatteryGuard.Advice {
+        val manager = getSystemService(BatteryManager::class.java)
+        val percent = try {
+            manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+        } catch (_: Exception) {
+            -1
+        }
+        val charging = try {
+            manager?.isCharging() ?: false
+        } catch (_: Exception) {
+            false
+        }
+        return BatteryGuard.advise(percent, charging, AppSettings.isBatterySaverEnabled(this))
     }
 
     private fun buildNotification(): Notification {
@@ -245,6 +363,7 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
 
     private fun stopListening() {
         running = false
+        isRunning = false
         handler.removeCallbacksAndMessages(null)
         recognizer?.cancel()
         recognizer?.destroy()
@@ -266,16 +385,26 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
                 EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
             )
-            val useHindi = securePrefs.getBoolean("hindi", true)
-            val language = if (useHindi) Locale("hi", "IN") else Locale("en", "IN")
+            val mode = LanguagePolicy.fromIndex(AppSettings.languageMode(this))
+            val language = if (mode == LanguagePolicy.Mode.ENGLISH) Locale("en", "IN") else Locale("hi", "IN")
             val result = tts?.setLanguage(language)
             if (result == TextToSpeech.LANG_MISSING_DATA ||
                 result == TextToSpeech.LANG_NOT_SUPPORTED) {
                 tts?.setLanguage(Locale.US)
             }
+            val savedVoice = AppSettings.voiceName(this)
+            if (savedVoice.isNotBlank()) {
+                try {
+                    tts?.voices?.firstOrNull { it.name.equals(savedVoice, ignoreCase = true) }
+                        ?.let { tts?.setVoice(it) }
+                } catch (_: Exception) {
+                    // Voice data may not be ready yet; the language default is used instead.
+                }
+            }
             val speechRate = securePrefs.getFloat("speech_rate", 1.0f)
                 .coerceIn(0.75f, 1.25f)
             tts?.setSpeechRate(speechRate)
+            tts?.setPitch(AppSettings.voicePitch(this))
         }
     }
 

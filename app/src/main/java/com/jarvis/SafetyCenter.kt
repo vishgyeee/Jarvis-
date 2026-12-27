@@ -90,7 +90,14 @@ object SafetyCenter {
 
     fun evaluate(context: Context, action: String): Decision {
         if (isKillSwitchActive(context)) return Decision.DENY
-        return classifyAction(action)
+        val decision = classifyAction(action)
+        // Optional voice-authentication gate: when the owner enabled it, sensitive actions need a
+        // recent passphrase session. It never loosens the base policy, only tightens it.
+        if (decision == Decision.REQUIRE_APPROVAL && VoiceAuthStore.blocksSensitiveAction(context)) {
+            record(context, "SENSITIVE_ACTION_BLOCKED_VOICE_AUTH")
+            return Decision.DENY
+        }
+        return decision
     }
 
     fun issueOneTimeApproval(context: Context, exactAction: String, userConfirmed: Boolean): String? {
