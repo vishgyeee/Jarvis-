@@ -19,6 +19,12 @@ interface ConversationMessageDao {
     )
     suspend fun getForConversation(conversationId: String): List<ConversationMessageEntity>
 
+    @Query("SELECT conversation_id FROM conversation_messages GROUP BY conversation_id ORDER BY MAX(created_at_epoch_millis) DESC")
+    suspend fun getConversationIds(): List<String>
+
     @Query("DELETE FROM conversation_messages WHERE conversation_id = :conversationId")
     suspend fun deleteForConversation(conversationId: String)
+
+    @Query("DELETE FROM conversation_messages")
+    suspend fun deleteAll()
 }
