@@ -33,6 +33,19 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import com.jarvis.core.common.AppResult
+import com.jarvis.core.domain.conversation.ChatMessage
+import com.jarvis.core.domain.conversation.ConversationId
+import com.jarvis.core.domain.conversation.ConversationHistoryRepository
+import com.jarvis.core.domain.conversation.ConversationRepository
+import com.jarvis.core.domain.conversation.MessageId
+import com.jarvis.core.domain.conversation.MessageRole
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
@@ -45,8 +58,16 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.Calendar
 import java.util.Locale
+import java.util.UUID
 
-class MainActivity : Activity(), TextToSpeech.OnInitListener {
+@AndroidEntryPoint
+class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
+
+    @Inject lateinit var conversationRepository: ConversationRepository
+    @Inject lateinit var conversationHistoryRepository: ConversationHistoryRepository
+    private val primaryConversationId = ConversationId("primary")
+    private var roomHistorySyncJob: Job? = null
+
 
 
 
@@ -209,11 +230,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 prefs.edit().putBoolean("save_memory", enabled).apply()
                 if (enabled) {
                     saveHistory()
+                    startRoomHistorySync()
                     statusView.text = "Chat memory is device par save hogi."
                 } else {
                     prefs.edit().remove("chat_history").apply()
                     while (history.length() > 0) history.remove(0)
-                    statusView.text = "Saved chat memory hata di gayi."
+                    clearRoomConversation()
+                    statusView.text = "Saved chat memory hata di ja rahi hai."
                 }
             }
         }
@@ -404,7 +427,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     .setPositiveButton("Clear") { _, _ ->
                         while (history.length() > 0) history.remove(0)
                         prefs.edit().remove("chat_history").apply()
-                        statusView.text = "Saved chat memory clear kar di gayi."
+                        clearRoomConversation()
+                        statusView.text = "Saved chat memory clear ki ja rahi hai."
                     }
                     .showJarvis3D()
             }
@@ -793,6 +817,109 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .apply()
     }
 
+    /**
+     * Imports the encrypted legacy chat once, then makes Room the source of truth
+     * for saved conversation history. Stable migration IDs make retries idempotent.
+     */
+    private fun startRoomHistorySync() {
+        if (!saveMemory) return
+        roomHistorySyncJob = lifecycleScope.launch {
+            val prefs = securePrefs()
+            if (!prefs.getBoolean("room_history_migrated_v1", false)) {
+                val legacy = try {
+                    JSONArray(prefs.getString("chat_history", "[]") ?: "[]")
+                } catch (_: Exception) {
+                    JSONArray()
+                }
+                val existing = conversationHistoryRepository.getMessages(primaryConversationId)
+                val existingIds = (existing as? AppResult.Success)?.value
+                    ?.map { it.id.value }?.toMutableSet() ?: mutableSetOf()
+                var migrationComplete = existing is AppResult.Success
+                for (index in 0 until legacy.length()) {
+                    val item = legacy.optJSONObject(index) ?: continue
+                    val content = item.optString("content").trim()
+                    val role = when (item.optString("role").lowercase(Locale.ROOT)) {
+                        "user" -> MessageRole.USER
+                        "assistant" -> MessageRole.ASSISTANT
+                        "system" -> MessageRole.SYSTEM
+                        else -> continue
+                    }
+                    if (content.isBlank()) continue
+                    val stableId = "legacy-$index"
+                    if (stableId in existingIds) continue
+                    val message = ChatMessage(
+                        id = MessageId(stableId),
+                        conversationId = primaryConversationId,
+                        role = role,
+                        content = content,
+                        createdAtEpochMillis = System.currentTimeMillis() + index
+                    )
+                    when (conversationRepository.addMessage(message)) {
+                        is AppResult.Success -> existingIds.add(stableId)
+                        is AppResult.Failure -> migrationComplete = false
+                    }
+                }
+                if (migrationComplete) {
+                    prefs.edit().putBoolean("room_history_migrated_v1", true).apply()
+                }
+            }
+
+            when (val result = conversationHistoryRepository.getMessages(primaryConversationId)) {
+                is AppResult.Success -> {
+                    while (history.length() > 0) history.remove(0)
+                    result.value.takeLast(AiClient.MAX_HISTORY_MESSAGES).forEach { message ->
+                        history.put(
+                            JSONObject()
+                                .put("role", message.role.name.lowercase(Locale.ROOT))
+                                .put("content", message.content)
+                        )
+                    }
+                    saveHistory()
+                }
+                is AppResult.Failure -> {
+                    statusView.text = statusView.text.toString() +
+                        "\\n\\nSaved chat history load nahi ho paayi. Purani local copy abhi safe hai."
+                }
+            }
+        }
+    }
+
+    /** Writes only when the user's on-device chat-memory setting is enabled. */
+    private fun persistRoomMessage(role: MessageRole, content: String) {
+        if (!saveMemory || content.isBlank()) return
+        lifecycleScope.launch {
+            roomHistorySyncJob?.join()
+            val message = ChatMessage(
+                id = MessageId(UUID.randomUUID().toString()),
+                conversationId = primaryConversationId,
+                role = role,
+                content = content,
+                createdAtEpochMillis = System.currentTimeMillis()
+            )
+            when (conversationRepository.addMessage(message)) {
+                is AppResult.Success -> Unit
+                is AppResult.Failure -> {
+                    statusView.text = statusView.text.toString() +
+                        "\\n\\nChat is baar database mein save nahi ho paayi."
+                }
+            }
+        }
+    }
+
+    /** Clearing memory removes both the encrypted compatibility copy and Room rows. */
+    private fun clearRoomConversation() {
+        lifecycleScope.launch {
+            roomHistorySyncJob?.join()
+            when (conversationRepository.deleteConversation(primaryConversationId)) {
+                is AppResult.Success -> Unit
+                is AppResult.Failure -> {
+                    statusView.text = statusView.text.toString() +
+                        "\\n\\nDatabase history clear nahi ho paayi. Dobara try karein."
+                }
+            }
+        }
+    }
+
     private fun securePrefs() = EncryptedSharedPreferences.create(
         this,
         "jarvis_secure",
@@ -848,7 +975,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onRequestPermissionsResult(
-        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+        requestCode: Int, permissions: Array<String>, grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 1 && grantResults.isNotEmpty() &&
@@ -1003,6 +1130,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         history.put(JSONObject().put("role", "user").put("content", rewrite.text))
         while (history.length() > AiClient.MAX_HISTORY_MESSAGES) history.remove(0)
         saveHistory()
+        persistRoomMessage(MessageRole.USER, rewrite.text)
 
         val reading = if (AppSettings.isEmotionDetectionEnabled(this)) EmotionEngine.read(userText)
         else null
@@ -1036,6 +1164,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         history.put(JSONObject().put("role", "assistant").put("content", reply))
         while (history.length() > AiClient.MAX_HISTORY_MESSAGES) history.remove(0)
         saveHistory()
+        persistRoomMessage(MessageRole.ASSISTANT, reply)
         statusView.text = statusView.text.toString() + "\n\nJarvis: " + reply
         lastAnswer = reply
         if (AppSettings.isTtsEnabled(this)) {
