@@ -1,7 +1,9 @@
 package com.jarvis.designsystem
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -63,9 +65,10 @@ fun JarvisPanel(
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
-        androidx.compose.foundation.layout.Column(
-            modifier = Modifier,
-            content = { content() }
-        )
+        Column(
+            modifier = Modifier.padding(contentPadding)
+        ) {
+            content()
+        }
     }
 }
