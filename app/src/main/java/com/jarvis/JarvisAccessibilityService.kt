@@ -28,7 +28,6 @@ class JarvisAccessibilityService : AccessibilityService() {
         info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
         info.flags = AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         info.notificationTimeout = 250
-        info.canRetrieveWindowContent = true
         serviceInfo = info
     }
 
