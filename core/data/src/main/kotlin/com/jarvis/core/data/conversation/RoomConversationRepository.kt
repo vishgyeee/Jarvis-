@@ -9,7 +9,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-internal class RoomConversationRepository @Inject constructor(
+class RoomConversationRepository @Inject constructor(
     private val database: JarvisDatabase
 ) : ConversationRepository {
     override suspend fun addMessage(message: ChatMessage): AppResult<Unit> {
