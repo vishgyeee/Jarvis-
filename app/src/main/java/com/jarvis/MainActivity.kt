@@ -866,13 +866,27 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
             when (val result = conversationHistoryRepository.getMessages(primaryConversationId)) {
                 is AppResult.Success -> {
+                    val recentMessages = result.value.takeLast(AiClient.MAX_HISTORY_MESSAGES)
                     while (history.length() > 0) history.remove(0)
-                    result.value.takeLast(AiClient.MAX_HISTORY_MESSAGES).forEach { message ->
+                    recentMessages.forEach { message ->
                         history.put(
                             JSONObject()
                                 .put("role", message.role.name.lowercase(Locale.ROOT))
                                 .put("content", message.content)
                         )
+                    }
+                    // Restore conversational context as well as the visible transcript.
+                    lastQuestion = recentMessages.lastOrNull { it.role == MessageRole.USER }?.content
+                    lastAnswer = recentMessages.lastOrNull { it.role == MessageRole.ASSISTANT }?.content
+                    if (recentMessages.isNotEmpty()) {
+                        statusView.text = recentMessages.joinToString("\\n\\n") { message ->
+                            val speaker = when (message.role) {
+                                MessageRole.USER -> "Aap"
+                                MessageRole.ASSISTANT -> "Jarvis"
+                                MessageRole.SYSTEM -> "System"
+                            }
+                            "$speaker: ${message.content}"
+                        }
                     }
                     saveHistory()
                 }
