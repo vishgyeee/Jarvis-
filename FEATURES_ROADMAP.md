@@ -347,3 +347,17 @@ New tests: `GmailPolicyTest` (11), `GmailParserTest` (10) → suite **308**.
 Remaining: overlay bubble + broad accessibility control (step 6), memory/automation/plugins (step 7),
 plus unbuilt items (smart-home, vehicle, camera OCR, voiceprint, on-device LLM,
 release signing, weather API).
+
+
+### Step 6 — Android accessibility and floating emergency control (2026-12-27)
+
+| Spec item | Status | What exists | Boundary |
+|---|---|---|---|
+| Optional floating status bubble | Implemented in code | FloatingControlService starts only from Permission Manager after the user grants Android overlay access; shows Jarvis state and a visible one-tap STOP control | It is a user-started ordinary service, not guaranteed to survive Android/OEM process reclamation; no silent startup |
+| One-tap emergency stop | Implemented in code | STOP activates the global Kill Switch and stops the voice service; bubble can be closed separately | Device/OEM verification still required |
+| Accessibility screen access | Partial | Service now explicitly requests window-content access, bounds traversal, reads text/content descriptions, and performs exact-label taps | Requires manual Accessibility enablement; UI elements without accessible labels cannot be controlled |
+| Per-app control enforcement | Implemented in code | Screen read, scroll and tap check the active app against AppControlStore; protected banking/UPI/wallet packages remain blocked by the existing policy | Does not guarantee every third-party app exposes a complete accessibility tree |
+| Honest action results | Implemented in code | Back/home/recents and scroll commands now report the actual Android action result rather than assuming success | Long-press, gesture swipe, general text entry, screenshot capture and full app coverage remain unimplemented |
+| Lock-screen control | Not implemented | No lock-screen bypass or hidden interaction | Device must be unlocked; Android authentication remains authoritative |
+
+No automated test count is claimed for this pass yet. The PR's GitHub Actions run must pass unit tests and debug APK assembly before merge. Physical testing is still required for overlay permission, one-tap stop, service lifecycle, accessibility binding and app allow-list behaviour on the target Android phone.
