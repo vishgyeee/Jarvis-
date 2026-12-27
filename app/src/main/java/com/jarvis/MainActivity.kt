@@ -33,6 +33,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -60,7 +61,7 @@ import java.util.Locale
 import java.util.UUID
 
 @AndroidEntryPoint
-class MainActivity : Activity(), TextToSpeech.OnInitListener {
+class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     @Inject lateinit var conversationRepository: ConversationRepository
     @Inject lateinit var conversationHistoryRepository: ConversationHistoryRepository
