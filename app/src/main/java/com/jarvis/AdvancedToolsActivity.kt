@@ -594,7 +594,7 @@ class AdvancedToolsActivity : Activity() {
                         try {
                             val research = ResearchRepository.search(cleanTask)
                             val roles = AdvancedFeatureEngine.multiAgentBrief(cleanTask, research.sources)
-                            val report = roles.entries.joinToString("\n\n") { "\${it.key}:\n\${it.value}" } +
+                            val report = roles.entries.joinToString("\n\n") { "${it.key}:\n${it.value}" } +
                                 "\n\nThis is one in-app orchestrated workflow, not three independent AI models."
                             runOnUiThread {
                                 showResearchResults(research, report)
@@ -605,8 +605,8 @@ class AdvancedToolsActivity : Activity() {
                                 val roles = AdvancedFeatureEngine.multiAgentBrief(cleanTask, emptyList())
                                 showText(
                                     "Team research unavailable",
-                                    roles.entries.joinToString("\n\n") { "\${it.key}:\n\${it.value}" } +
-                                        "\n\nResearch error: \${error.message ?: "network or source unavailable"}"
+                                    roles.entries.joinToString("\n\n") { "${it.key}:\n${it.value}" } +
+                                        "\n\nResearch error: ${error.message ?: "network or source unavailable"}"
                                 )
                                 SafetyCenter.record(this, "MULTI_AGENT_RESEARCH_FAILED")
                             }
