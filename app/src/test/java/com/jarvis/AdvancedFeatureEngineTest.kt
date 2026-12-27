@@ -333,7 +333,7 @@ class AdvancedFeatureEngineTest {
 
     @Test fun multiAgentBriefDoesNotClaimLiveResearchWasDone() {
         val brief = AdvancedFeatureEngine.multiAgentBrief("Compare options")
-        assertTrue(brief["Researcher"]!!.contains("live web research nahi hui"))
+        assertTrue(brief["Researcher"]!!.contains("No matching public sources"))
         assertTrue(brief["Planner"]!!.contains("Compare options"))
     }
 
@@ -482,6 +482,28 @@ class AdvancedFeatureEngineTest {
         )
         assertEquals(listOf("OPEN_CLOCK", "OPEN_BROWSER", "OPEN_MAPS", "OPEN_CALCULATOR"),
             AdvancedFeatureEngine.runnableAgentSteps(forged).map { it.actionKey })
+    }
+
+
+    @Test fun multiAgentOrchestratorUsesRealSourcesAndReportsEvidenceLimits() {
+        val sources = listOf(
+            ResearchRepository.Source(
+                "Official documentation", "A bounded source excerpt.", "https://example.org/docs",
+                "Official documentation", "2026"
+            )
+        )
+        val roles = AdvancedFeatureEngine.multiAgentBrief("open calendar then send message", sources)
+        assertTrue(roles["Planner"]!!.contains("APPROVAL REQUIRED"))
+        assertTrue(roles["Researcher"]!!.contains("Official documentation"))
+        assertTrue(roles["Researcher"]!!.contains("https://example.org/docs"))
+        assertTrue(roles["Checker"]!!.contains("not independently verified"))
+        assertTrue(roles["Checker"]!!.contains("not executed"))
+    }
+
+    @Test fun multiAgentOrchestratorDoesNotInventResearchWhenSourcesAreEmpty() {
+        val roles = AdvancedFeatureEngine.multiAgentBrief("Explain a topic", emptyList())
+        assertTrue(roles["Researcher"]!!.contains("No matching public sources"))
+        assertTrue(roles["Checker"]!!.contains("Sources collected: 0"))
     }
 
 }

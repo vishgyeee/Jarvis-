@@ -564,9 +564,56 @@ class AdvancedToolsActivity : Activity() {
 
     private fun multiAgent() {
         prompt("Multi-Agent Team", "What should the team analyze?") { task ->
-            val result = AdvancedFeatureEngine.multiAgentBrief(task)
-            showText("Separate agent roles (simulated)", result.entries.joinToString("\n\n") { "${it.key}: ${it.value}" })
-            SafetyCenter.record(this, "MULTI_AGENT_PREVIEW")
+            val cleanTask = task.trim().take(300)
+            if (cleanTask.isBlank()) {
+                showText("Multi-Agent Team", "Pehle task ya research question likho.")
+                return@prompt
+            }
+            val plan = AdvancedFeatureEngine.planTask(cleanTask)
+            val preview = if (plan.isEmpty()) "Research question: $cleanTask" else
+                plan.joinToString("\n") { step ->
+                    step.title + if (step.approvalRequired) " [approval needed; not executed]" else " [planning only]"
+                }
+            AlertDialog.Builder(this)
+                .setTitle("Review coordinated team plan")
+                .setMessage(
+                    "Planner: task ko bounded steps mein todhega.\n\n$preview\n\n" +
+                        "Researcher: public Wikipedia aur Crossref records search karega.\n" +
+                        "Checker: sources, uncertainty aur approval boundaries review karega.\n\n" +
+                        "Research query internet par bheji jayegi. Koi phone action ya external action execute nahi hoga."
+                )
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Start team") { _, _ ->
+                    if (SafetyCenter.isKillSwitchActive(this)) {
+                        showText("Multi-Agent Team blocked", "Emergency Stop active hai.")
+                        return@setPositiveButton
+                    }
+                    SafetyCenter.record(this, "MULTI_AGENT_RESEARCH_STARTED")
+                    status.text = "Multi-Agent Team: collecting public sources…"
+                    Thread {
+                        try {
+                            val research = ResearchRepository.search(cleanTask)
+                            val roles = AdvancedFeatureEngine.multiAgentBrief(cleanTask, research.sources)
+                            val report = roles.entries.joinToString("\n\n") { "${it.key}:\n${it.value}" } +
+                                "\n\nThis is one in-app orchestrated workflow, not three independent AI models."
+                            runOnUiThread {
+                                showResearchResults(research, report)
+                                SafetyCenter.record(this, "MULTI_AGENT_RESEARCH_COMPLETED")
+                            }
+                        } catch (error: Exception) {
+                            runOnUiThread {
+                                val roles = AdvancedFeatureEngine.multiAgentBrief(cleanTask, emptyList())
+                                showText(
+                                    "Team research unavailable",
+                                    roles.entries.joinToString("\n\n") { "${it.key}:\n${it.value}" } +
+                                        "\n\nResearch error: ${error.message ?: "network or source unavailable"}"
+                                )
+                                SafetyCenter.record(this, "MULTI_AGENT_RESEARCH_FAILED")
+                            }
+                        }
+                    }.start()
+                }
+                .showJarvis3D()
         }
     }
 
@@ -627,7 +674,7 @@ class AdvancedToolsActivity : Activity() {
         }
     }
 
-    private fun showResearchResults(result: ResearchRepository.Result) {
+    private fun showResearchResults(result: ResearchRepository.Result, teamReport: String? = null) {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(32, 24, 32, 24)
@@ -638,6 +685,12 @@ class AdvancedToolsActivity : Activity() {
             textSize = 14f
         }
         content.addView(intro)
+        teamReport?.takeIf { it.isNotBlank() }?.let { report ->
+            content.addView(TextView(this).apply {
+                text = "\nCOORDINATED TEAM REVIEW\n$report\n"
+                textSize = 14f
+            })
+        }
         result.sources.forEachIndexed { index, source ->
             val heading = TextView(this).apply {
                 text = "\n${index + 1}. [${source.kind}]${if (source.published.isNotBlank()) " — ${source.published}" else ""}\n${source.title}\n"
