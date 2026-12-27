@@ -136,14 +136,22 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
                     ?.lowercase(Locale.ROOT)
                     .orEmpty()
 
-                // Allow the interruption phrase without requiring the wake word.
-                if (isStopCommand(heard)) {
+                // "Stop Jarvis" is an emergency stop and must not restart listening.
+                if (isEmergencyStopCommand(heard)) {
+                    SafetyCenter.setKillSwitch(this@JarvisService, true)
+                    stopListening()
+                    stopSelf()
+                    return
+                }
+
+                // "Ruko" only interrupts the current spoken reply; listening remains enabled.
+                if (isInterruptionCommand(heard)) {
                     tts?.stop()
                     tts?.speak(
                         "Theek hai, bolna rok diya.",
                         TextToSpeech.QUEUE_FLUSH,
                         null,
-                        "jarvis_stop"
+                        "jarvis_interrupt"
                     )
                     scheduleNextListen(1_200L)
                     return
@@ -281,16 +289,21 @@ class JarvisService : Service(), TextToSpeech.OnInitListener {
     private fun localeFor(tag: String): Locale =
         if (tag.lowercase(Locale.ROOT).startsWith("en")) Locale("en", "IN") else Locale("hi", "IN")
 
-    private fun isStopCommand(command: String): Boolean {
-        val normalized = command
-            .lowercase(Locale.ROOT)
-            .replace(Regex("[.,!?।]"), " ")
-            .trim()
-        return normalized == "ruko" ||
-            normalized == "रुको" ||
-            normalized == "stop" ||
-            normalized == "jarvis ruko" ||
-            normalized == "jarvis stop"
+    private fun normalizeVoiceCommand(command: String): String =
+        command.lowercase(Locale.ROOT).replace(Regex("[.,!?।]"), " ").trim()
+
+    private fun isInterruptionCommand(command: String): Boolean {
+        val normalized = normalizeVoiceCommand(command)
+        return normalized == "ruko" || normalized == "रुको"
+    }
+
+    private fun isEmergencyStopCommand(command: String): Boolean {
+        val normalized = normalizeVoiceCommand(command)
+        return normalized == "stop jarvis" ||
+            normalized == "jarvis stop" ||
+            normalized == "stop jarvis now" ||
+            normalized == "जार्विस बंद करो" ||
+            normalized == "जार्विस रोक दो"
     }
 
     /** Battery-aware scheduling: slows down and finally stops always-listening when low. */
