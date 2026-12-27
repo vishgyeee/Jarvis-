@@ -3,6 +3,9 @@
 This file records the requested product scope. It is a roadmap, not a claim that every feature is implemented.
 
 ## 1. Voice brain
+- Voice-controlled dashboard navigation for every supported dashboard section, with spoken feedback and matching on-screen action text; expose listening, thinking and acting states.
+- Wake phrase configurable as "Hey Jarvis" (or another supported phrase), with an explicit always-listening toggle and a visible foreground-service notification; offline basic commands remain available.
+- Automatic Hindi, English and Hinglish language detection where supported, plus configurable speech pitch/rate and voice preview/selection.
 - Wake phrase: "Jarvis"; background listening with a battery-conscious mode.
 - Natural text-to-speech with configurable voice, speaking rate and language where supported by the device.
 - Hindi, English and Hinglish speech input and replies.
@@ -12,6 +15,8 @@ This file records the requested product scope. It is a roadmap, not a claim that
 - Hinglish real-time voice, optional voice-print convenience signal, spoken proactive alerts and voice workflow creation.
 
 ## 2. Personal AI brain
+- Configurable cloud and on-device model/provider choices where supported; choose a default model per task (chat, coding, summarising and screen understanding), configure fallback order, temperature, token limits and system prompt, and view estimated usage/cost.
+- Memory controls to view, edit, export and delete saved preferences; optional routine learning and user-approved suggestions.
 - Conversation context and user-controlled memory/preferences.
 - Problem solving, explanations, comparisons and decision support.
 - Response styles: concise, serious or humorous.
@@ -20,6 +25,11 @@ This file records the requested product scope. It is a roadmap, not a claim that
 - Long-term user-controlled memory, Digital Twin what-if planning, Deep Research, Meeting Copilot and scoped Multi-Agent collaboration.
 
 ## 3. Phone assistance and controls
+- Android-only device control: open supported installed apps, switch between supported screens, and use accessibility actions such as back/home/recents, tap, long-press, swipe, scroll and text entry only when the user enables the service and the target UI exposes an accessible control.
+- Read the visible screen aloud, summarise it, and capture a screenshot only after user permission; re-check the current UI before retrying a failed action and report failures clearly. Do not use fixed screen coordinates as the default control method.
+- Call assistance may open the dialer or supported call UI; answering/ending calls and speakerphone changes require Android permissions, device support and explicit confirmation where consequential.
+- System controls (Wi-Fi, Bluetooth, brightness, volume, torch and Do Not Disturb) are limited to Android-supported APIs/settings panels and user-granted permissions; do not promise unrestricted OS control.
+- Lock-screen actions remain disabled until the device is authenticated/unlocked; never bypass Android lock-screen security.
 - Launch installed apps.
 - Open Wi-Fi/Bluetooth/system settings; control supported volume and torch actions.
 - Calls via the dialer and contact lookup with explicit user permission.
@@ -29,18 +39,23 @@ This file records the requested product scope. It is a roadmap, not a claim that
 - Autonomous Agent Mode for bounded reversible actions; screen understanding and accessibility computer control with approval for consequential actions.
 
 ## 4. Multi-step routines
+- Trigger → action workflows, user-defined shortcuts (for example, "Good morning"), scheduled tasks and reminders, with preview, cancellation and logs.
+- Smart notification filtering and user-configurable notification rules, subject to Android notification access permission.
 - User-defined routines such as "morning setup".
 - Routines may combine alarms, calendar/news shortcuts and other supported actions.
 - Confirm before consequential actions such as sending messages, placing calls or controlling access devices.
 - Voice Workflow Builder, visible agent plans, cancellation and safe recovery.
 
 ## 5. Camera and information tools
+- Gmail-assisted email reading, search, summaries, priority sorting and reply drafting are part of the email integration; sending remains behind explicit confirmation.
+- Dashboard weather and calendar/email/task widgets show live data only when their corresponding service/account permission is connected; otherwise show a clear unavailable state.
 - Camera-based object/text recognition with permission and a clear capture action.
 - News, weather, web research and calculations using suitable online services.
 - Meeting, email, calendar and booking assistance through supported integrations.
 - Scam/phishing checks and an encrypted Personal Document Vault for user-selected documents.
 
 ## 6. Device and smart-home integrations
+- Plugin/integration architecture for supported Calendar, Google Drive, WhatsApp, music apps and compatible smart-home services; each integration is independently enabled, permission-scoped and disconnectable.
 - Smart-home devices (lights, AC and other compatible devices) through documented, authenticated integrations.
 - Vehicle integrations only through supported manufacturer or platform APIs.
 - Local-first privacy and offline operation with clear disclosure of unavailable online capabilities.
@@ -52,6 +67,12 @@ This file records the requested product scope. It is a roadmap, not a claim that
 - GitHub-assisted development with reviewed patches and CI; no automatic merge or publishing.
 
 ## 8. Reliability, privacy and delivery
+- Centralised settings include module sections, settings search, per-feature toggles/options, immediate application where supported, allow-listed settings export/import and a confirmed reset-to-defaults action.
+- Security settings include app lock using Android device credentials/biometrics where available, encrypted local tokens/API keys, per-app allow/deny controls, permission status/deep links, exportable activity history, and user-controlled data/memory deletion.
+- Voice identity/voiceprint is a separate future capability and must not be represented by a spoken passphrase; sensitive actions must continue to require secure device/app authentication and explicit confirmation.
+- A visible floating status/stop control may be offered only with the user's overlay permission; the foreground service must show a persistent notification and provide a reliable stop action. "Stop Jarvis" must stop listening and block further actions.
+- Never operate banking, UPI or payment apps; never perform payments, password changes, message sending, calls or deletion without explicit authentication and confirmation. Screen contents remain local unless the user explicitly consents to a specific cloud request.
+- Battery optimisation guidance must explain Android/OEM settings rather than silently changing them. Add crash/error diagnostics with privacy-safe logs; updates must be user-visible and verifiable, not silently installed.
 - Secure local storage for settings; never commit API keys or secrets.
 - User-controlled data deletion/export and clear permission explanations.
 - Offline fallback for basic commands where feasible.
@@ -72,7 +93,7 @@ The additional advanced capabilities are part of the original Jarvis product sco
 - **Learning and advanced tools:** Digital Twin simulations, research synthesis and GitHub-assisted development with patch review.
 - **Reliability, privacy and delivery:** Safety Approval Gate, Prompt-Injection Shield, Self-Healing, encrypted Personal Document Vault, Activity Log, Kill Switch and user-controlled data export/deletion.
 
-The 3D Jarvis visual design is a shared interface requirement across all feature areas, not a separate feature.
+The 3D Jarvis visual design is a shared interface requirement across all feature areas, not a separate feature. The additional Android-only dashboard, settings, Gmail, security, AI-model, automation, accessibility, plugin and reliability requirements supplied on 2026-12-27 have been merged into these same original areas; they are not a separate feature list. Repeated items refine existing scope rather than being counted twice.
 
 ## Implementation status (updated 2026-12-08)
 
