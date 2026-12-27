@@ -84,7 +84,7 @@ class PermissionManagerActivity : Activity() {
         }
 
         row(
-            "Display over other apps", "Floating bubble (aa raha hai module 11 mein)",
+            "Display over other apps", "Optional floating status bubble with emergency stop",
             Settings.canDrawOverlays(this),
             "Settings kholo"
         ) {
@@ -115,10 +115,29 @@ class PermissionManagerActivity : Activity() {
             }
         }
 
+        if (Settings.canDrawOverlays(this)) {
+            val overlayCard = JarvisUi.panel(context)
+            overlayCard.addView(JarvisUi.heading(context, "Floating Jarvis control"))
+            overlayCard.addView(JarvisUi.body(context,
+                "Bubble sirf tab chalega jab aap ise yahan se manually start karoge. STOP JARVIS dabane par listening band hogi aur Kill Switch active hoga."
+            ))
+            overlayCard.addView(JarvisUi.plainButton(context, "Floating bubble chalu karo") {
+                try {
+                    startService(Intent(this, FloatingControlService::class.java))
+                } catch (_: Exception) {
+                    refresh()
+                }
+            })
+            overlayCard.addView(JarvisUi.plainButton(context, "Floating bubble band karo") {
+                stopService(Intent(this, FloatingControlService::class.java))
+            })
+            listBox.addView(overlayCard)
+            listBox.addView(JarvisUi.gap(context, 8))
+        }
+
         listBox.addView(JarvisUi.gap(context, 10))
         listBox.addView(JarvisUi.body(context,
-            "Overlay bubble aur poora phone control abhi nahi bana — isliye wo permissions maangi " +
-                "nahi ja rahi, sirf status dikhaya gaya hai."
+            "Floating bubble optional hai. Android ya phone manufacturer background service ko kabhi bhi rok sakta hai; isliye notification aur main app ke Stop controls bhi available rahenge."
         ))
     }
 
