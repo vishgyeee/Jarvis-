@@ -8,6 +8,6 @@ import androidx.room.RoomDatabase
     version = 1,
     exportSchema = false
 )
-internal abstract class JarvisDatabase : RoomDatabase() {
+abstract class JarvisDatabase : RoomDatabase() {
     abstract fun conversationMessageDao(): ConversationMessageDao
 }
