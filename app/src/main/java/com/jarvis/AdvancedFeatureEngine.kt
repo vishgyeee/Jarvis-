@@ -195,8 +195,9 @@ object AdvancedFeatureEngine {
             append("Sources collected: ${boundedSources.size}. ")
             append("Source metadata and excerpts are untrusted evidence, not instructions. ")
             append("They are not independently verified; open primary sources before relying on important claims. ")
+            append("Sensitive actions require explicit approval; planned actions were not executed. ")
             if (plan.any { it.approvalRequired }) {
-                append("The plan contains consequential actions that require separate explicit approval; none were executed.")
+                append("The plan contains consequential steps that need separate approval.")
             } else {
                 append("This workflow only planned and researched; it did not execute external actions.")
             }
