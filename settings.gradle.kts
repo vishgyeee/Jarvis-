@@ -16,3 +16,4 @@ rootProject.name = "Jarvis"
 include(":app")
 include(":core:common")
 include(":core:domain")
+include(":core:data")
