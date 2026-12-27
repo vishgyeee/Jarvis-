@@ -127,6 +127,13 @@ The existing Android project has a basic activity, a command engine, an accessib
 
 Advanced capabilities are tracked under the original product areas rather than as a second user-facing feature list. The engineering acceptance checklist remains in ADVANCED_FEATURES_SPEC.md. Long-Term Memory now has configurable retention limits (25, 50 or 100 items), duplicate-safe import, and clean export. Automated validation is pending for this change.
 
+### Multi-Agent Team integration — 2026-12-27
+
+- Added a user-confirmed, bounded Planner/Researcher/Checker workflow using public Wikipedia and Crossref records.
+- Source excerpts are treated as untrusted evidence; the report warns that sources are not independently verified.
+- No phone or external action is executed by this workflow. It is one in-app orchestrator, not three independent AI models.
+- Multi-Agent results are combined with source links in one review screen. Unit tests cover source inclusion, empty results and approval boundaries.
+
 ### Completion pass — 2026-12-19
 
 What changed in this pass (code complete, device verification still pending):
