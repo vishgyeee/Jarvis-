@@ -64,15 +64,23 @@ class FloatingControlService : Service() {
             visibility = View.GONE
         }
         panel?.addView(status)
-        panel?.addView(Button(this).apply {
-            text = "STOP JARVIS"
+        panel?.addView(TextView(this).apply {
+            text = "Floating controls active"
+            setTextColor(0xFFFFFFFF.toInt())
+            textSize = 11f
+        })
+        container.orientation = LinearLayout.HORIZONTAL
+        container.addView(bubble)
+        container.addView(Button(this).apply {
+            text = "STOP"
+            contentDescription = "Emergency stop Jarvis immediately"
             setOnClickListener { emergencyStop() }
         })
-        panel?.addView(Button(this).apply {
-            text = "Close bubble"
+        container.addView(Button(this).apply {
+            text = "×"
+            contentDescription = "Close floating controls"
             setOnClickListener { stopSelf() }
         })
-        container.addView(bubble)
         container.addView(panel)
         root = container
         refreshStatus()
