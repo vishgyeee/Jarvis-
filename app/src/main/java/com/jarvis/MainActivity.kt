@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
         tts = TextToSpeech(this, this)
         val prefs = securePrefs()
+        activeConversationId = ConversationId(prefs.getString("active_conversation_id", "primary") ?: "primary")
         provider = AiProviders.selected(this)
         saveMemory = prefs.getBoolean("save_memory", false)
         includeLongTermMemory = prefs.getBoolean("include_long_term_memory_in_cloud", false)
@@ -842,6 +843,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
      */
     private fun startRoomHistorySync(conversationId: ConversationId = activeConversationId) {
         if (!saveMemory) return
+        roomHistorySyncJob?.cancel()
         roomHistorySyncJob = lifecycleScope.launch {
             val prefs = securePrefs()
             if (!prefs.getBoolean("room_history_migrated_v1", false)) {
@@ -957,6 +959,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private fun createNewConversation() {
         activeConversationId = ConversationId(UUID.randomUUID().toString())
+        securePrefs().edit().putString("active_conversation_id", activeConversationId.value).apply()
         while (history.length() > 0) history.remove(0)
         lastQuestion = null
         lastAnswer = null
@@ -980,7 +983,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     val labels = ids.map { id ->
                         val messages = (conversationHistoryRepository.getMessages(id) as? AppResult.Success)?.value.orEmpty()
                         val title = messages.firstOrNull { it.role == MessageRole.USER }?.content
-                            ?.replace(Regex("\\\\s+"), " ")?.take(52)
+                            ?.replace(Regex("\\s+"), " ")?.take(52)
                             ?.ifBlank { null } ?: "Chat ${id.value.take(8)}"
                         if (id == activeConversationId) "● $title (Current)" else title
                     }.toTypedArray()
@@ -998,6 +1001,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private fun switchConversation(conversationId: ConversationId) {
         if (conversationId == activeConversationId) return
         activeConversationId = conversationId
+        securePrefs().edit().putString("active_conversation_id", conversationId.value).apply()
         while (history.length() > 0) history.remove(0)
         lastQuestion = null
         lastAnswer = null
@@ -1241,7 +1245,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 runOnUiThread { say(reply, requestConversationId) }
             } catch (e: Exception) {
                 val message = e.message ?: "Jawab nahi mila."
-                runOnUiThread { showError(message) }
+                runOnUiThread {
+                    if (requestConversationId == activeConversationId) showError(message)
+                    else android.widget.Toast.makeText(this, "Purani chat ka jawab nahi mila: $message", android.widget.Toast.LENGTH_LONG).show()
+                }
             }
         }.start()
     }
