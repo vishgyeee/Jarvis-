@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.jarvis.core.data.conversation.JarvisDatabase
 import com.jarvis.core.data.conversation.RoomConversationRepository
 import com.jarvis.core.domain.conversation.ConversationRepository
+import com.jarvis.core.domain.conversation.ConversationHistoryRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -21,6 +22,12 @@ abstract class ConversationRepositoryBindingModule {
     abstract fun bindConversationRepository(
         implementation: RoomConversationRepository
     ): ConversationRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindConversationHistoryRepository(
+        implementation: RoomConversationRepository
+    ): ConversationHistoryRepository
 }
 
 @Module
