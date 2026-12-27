@@ -47,6 +47,7 @@
     </queries>
 
     <application
+        android:name=".JarvisApplication"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -113,13 +114,13 @@
         </activity>
 
         <service
-            android:name=".FloatingControlService"
-            android:exported="false" />
-
-        <service
             android:name=".JarvisService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+
+        <service
+            android:name=".FloatingControlService"
+            android:exported="false" />
 
         <receiver
             android:name=".ReminderReceiver"

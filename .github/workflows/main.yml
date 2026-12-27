@@ -28,7 +28,7 @@ jobs:
       - name: Unit tests
         run: |
           set +e
-          gradle testDebugUnitTest --stacktrace --no-daemon > test-log.txt 2>&1
+          gradle testDebugUnitTest :core:common:test --stacktrace --no-daemon > test-log.txt 2>&1
           status=$?
           tail -n 60 test-log.txt
           if [ $status -ne 0 ]; then
@@ -45,7 +45,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Jarvis-test-report
-          path: app/build/reports/tests/testDebugUnitTest
+          path: |
+            app/build/reports/tests/testDebugUnitTest
+            core/common/build/reports/tests/test
           if-no-files-found: ignore
 
       - name: Upload debug APK
