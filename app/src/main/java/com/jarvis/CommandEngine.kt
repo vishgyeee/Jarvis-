@@ -193,25 +193,24 @@ class CommandEngine(
 
                 // ---------- Accessibility commands ----------
                 has(t, "back") -> {
-                    if (JarvisAccessibilityService.instance?.goBack() != null)
-                        say("Peeche chala gaya, Boss.")
-                    else accessibilityOffMessage()
+                    val ok = JarvisAccessibilityService.instance?.goBack() == true
+                    say(if (ok) "Peeche chala gaya, Boss." else "Back action nahi hua. Accessibility service check karo.")
                 }
                 has(t, "home") -> {
-                    JarvisAccessibilityService.instance?.goHome()
-                    if (JarvisAccessibilityService.instance != null) say("Home par chala gaya.")
-                    else accessibilityOffMessage()
+                    val ok = JarvisAccessibilityService.instance?.goHome() == true
+                    say(if (ok) "Home par chala gaya." else "Home action nahi hua. Accessibility service check karo.")
                 }
                 has(t, "recent") -> {
-                    JarvisAccessibilityService.instance?.showRecents()
-                    if (JarvisAccessibilityService.instance != null) say("Recent apps khol diye.")
-                    else accessibilityOffMessage()
+                    val ok = JarvisAccessibilityService.instance?.showRecents() == true
+                    say(if (ok) "Recent apps khol diye." else "Recent apps nahi khule. Accessibility service check karo.")
                 }
                 has(t, "scroll") -> {
                     val svc = JarvisAccessibilityService.instance
                     if (svc == null) { accessibilityOffMessage(); return true }
-                    svc.scroll(!has(t, "upar"))
-                    say(if (has(t, "upar")) "Upar scroll kar diya." else "Neeche scroll kar diya.")
+                    val ok = svc.scroll(!has(t, "upar"))
+                    say(if (ok) {
+                        if (has(t, "upar")) "Upar scroll kar diya." else "Neeche scroll kar diya."
+                    } else "Is app mein scroll karne layak jagah nahi mili ya app control allowed nahi hai.")
                 }
                 has(t, "padho") -> {
                     val svc = JarvisAccessibilityService.instance
