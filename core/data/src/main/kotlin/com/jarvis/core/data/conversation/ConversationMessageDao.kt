@@ -18,4 +18,7 @@ interface ConversationMessageDao {
         """
     )
     suspend fun getForConversation(conversationId: String): List<ConversationMessageEntity>
+
+    @Query("DELETE FROM conversation_messages WHERE conversation_id = :conversationId")
+    suspend fun deleteForConversation(conversationId: String)
 }
