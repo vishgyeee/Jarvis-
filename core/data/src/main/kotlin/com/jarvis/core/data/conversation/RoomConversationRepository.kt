@@ -27,6 +27,21 @@ class RoomConversationRepository @Inject constructor(
         }
     }
 
+    override suspend fun deleteConversation(
+        conversationId: ConversationId
+    ): AppResult<Unit> {
+        return try {
+            database.conversationMessageDao().deleteForConversation(conversationId.value)
+            AppResult.Success(Unit)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            AppResult.Failure(
+                AppError.Storage("Jarvis could not clear this conversation history.")
+            )
+        }
+    }
+
     override suspend fun getMessages(
         conversationId: ConversationId
     ): AppResult<List<ChatMessage>> {
