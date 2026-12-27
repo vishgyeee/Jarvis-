@@ -12,7 +12,7 @@ sealed interface AppResult<out T> {
 
     data class Failure(val error: AppError) : AppResult<Nothing>
 
-    inline fun <R> fold(
+    fun <R> fold(
         onSuccess: (T) -> R,
         onFailure: (AppError) -> R
     ): R = when (this) {
@@ -20,7 +20,7 @@ sealed interface AppResult<out T> {
         is Failure -> onFailure(error)
     }
 
-    inline fun <R> map(transform: (T) -> R): AppResult<R> = when (this) {
+    fun <R> map(transform: (T) -> R): AppResult<R> = when (this) {
         is Success -> Success(transform(value))
         is Failure -> this
     }
