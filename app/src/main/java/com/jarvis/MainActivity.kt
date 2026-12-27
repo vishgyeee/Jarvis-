@@ -309,9 +309,24 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 }
             }
         }
+        val newChatButton = Button(this).apply {
+            text = "Nayi chat / naya topic (purani baatein safe)"
+            setOnClickListener {
+                // This is a fresh-topic shortcut, not a new conversation: never clear Room,
+                // in-memory AI context, lastQuestion, or lastAnswer.
+                chatInput.setText("")
+                chatInput.requestFocus()
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    "Purani chat safe hai. Isi conversation mein naya topic likho.",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
         chatInputRef = chatInput
         root.addView(chatInput)
         root.addView(sendTextButton)
+        root.addView(newChatButton)
 
         // Feedback learning: two taps rate the last answer. Stored locally, never uploaded.
         val feedbackRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
