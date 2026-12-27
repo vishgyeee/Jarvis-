@@ -9,7 +9,7 @@ import com.jarvis.core.domain.conversation.MessageId
 import com.jarvis.core.domain.conversation.MessageRole
 
 @Entity(tableName = "conversation_messages")
-internal data class ConversationMessageEntity(
+data class ConversationMessageEntity(
     @PrimaryKey
     @ColumnInfo(name = "message_id")
     val messageId: String,
