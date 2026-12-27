@@ -28,7 +28,7 @@ jobs:
       - name: Unit tests
         run: |
           set +e
-          gradle testDebugUnitTest :core:common:test --stacktrace --no-daemon > test-log.txt 2>&1
+          gradle testDebugUnitTest :core:common:test :core:domain:test --stacktrace --no-daemon > test-log.txt 2>&1
           status=$?
           tail -n 60 test-log.txt
           if [ $status -ne 0 ]; then
@@ -48,6 +48,7 @@ jobs:
           path: |
             app/build/reports/tests/testDebugUnitTest
             core/common/build/reports/tests/test
+            core/domain/build/reports/tests/test
           if-no-files-found: ignore
 
       - name: Upload debug APK
