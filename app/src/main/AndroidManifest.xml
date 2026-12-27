@@ -54,6 +54,9 @@
         android:theme="@style/JarvisTheme">
 
         <activity
+            android:name=".CameraTextActivity"
+            android:exported="false" />
+        <activity
             android:name=".AdvancedToolsActivity"
             android:label="@string/advanced_tools_title"
             android:exported="false" />

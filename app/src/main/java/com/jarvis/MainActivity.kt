@@ -543,6 +543,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         root.addView(featureSettingsButton)
+        val cameraTextButton = Button(this).apply {
+            text = "📷  CAMERA & TEXT SCAN"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, CameraTextActivity::class.java))
+            }
+        }
+        root.addView(cameraTextButton)
         val settingsButton = Button(this).apply {
             text = "⚙  SETTINGS"
             setOnClickListener {
