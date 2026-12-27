@@ -6,7 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 
 @Dao
-internal interface ConversationMessageDao {
+interface ConversationMessageDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(message: ConversationMessageEntity)
 
