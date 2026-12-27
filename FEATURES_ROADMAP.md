@@ -41,7 +41,6 @@ This file records the requested product scope. It is a roadmap, not a claim that
 - Scam/phishing checks and an encrypted Personal Document Vault for user-selected documents.
 
 ## 6. Device and smart-home integrations
-- Optional laptop/PC companion integration.
 - Smart-home devices (lights, AC and other compatible devices) through documented, authenticated integrations.
 - Vehicle integrations only through supported manufacturer or platform APIs.
 - Local-first privacy and offline operation with clear disclosure of unavailable online capabilities.
@@ -96,7 +95,7 @@ Status key: **Implemented in code** means a code path exists; it does not mean v
 | AI provider chat | Partial | One shared client (`AiClient`) and one prompt source (`AssistantPersona`). The Gemini path now uses `systemInstruction` and a supported model instead of a shut-down `gemini-2.0-flash` ID and a prefilled model turn. Model IDs are centralised and can be overridden per provider from the UI, with an AI connection test. Provider quotas and key protection still need review. |
 | Persistent conversation memory | Partial | Optional encrypted local chat history shared by chat and voice; long-term facts are user-entered with add/edit/delete/import/export and retention limits. Automatic preference learning remains planned. |
 | Routines / multi-step actions | Basic custom routine management plus voice-to-routine preview/save added in code | Users can create, list, edit, delete and invoke named routines with alarm-list, Google News and calendar-draft steps. The voice builder previews recognized supported steps before saving. Arbitrary app/action steps, reliable step orchestration and device testing remain planned. |
-| Smart-home / car / PC integration | Planned | Requires compatible authenticated services and companion software. |
+| Smart-home / vehicle integration | Planned | Requires compatible authenticated services and supported APIs. |
 | Reminders, meetings and booking integrations | Local voice reminders with reboot recovery added in code | Relative-time reminders are stored in encrypted preferences and restored after BOOT_COMPLETED; a visible control requests Android 13+ notification permission. Android battery restrictions may delay inexact alarms; force-stop can defer boot broadcasts. Calendar/meeting drafts and external booking integrations remain partial/planned. |
 | Offline AI / low-battery mode | Partial | Offline command set now includes calculator, battery, time/date, help, torch/volume, alarms/timers/reminders, drafts and routines. No on-device LLM or low-power wake-word engine is included. |
 | CI debug APK | Verified in CI | Workflow run [50488256697](https://github.com/vishgyeee/Jarvis-/actions/runs/50488256697) passed `testDebugUnitTest` and `assembleDebug` and uploaded both the debug APK and the unit-test report. |
@@ -325,5 +324,5 @@ accessibility phone control (step 6), memory/automation/plugins (step 7).
 
 New tests: `GmailPolicyTest` (11), `GmailParserTest` (10) → suite **308**.
 Remaining: overlay bubble + broad accessibility control (step 6), memory/automation/plugins (step 7),
-plus unbuilt items (smart-home, vehicle, PC companion, camera OCR, voiceprint, on-device LLM,
+plus unbuilt items (smart-home, vehicle, camera OCR, voiceprint, on-device LLM,
 release signing, weather API).
