@@ -22,7 +22,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) tts?.setLanguage(Locale("hi", "IN"))
         }
-        val info = AccessibilityServiceInfo()
+        val info = serviceInfo ?: AccessibilityServiceInfo()
         info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
         info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
