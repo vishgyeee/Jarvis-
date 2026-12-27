@@ -3,7 +3,7 @@ package com.jarvis.core.domain.conversation
 import com.jarvis.core.common.AppResult
 
 /** Domain-facing persistence contract; platform and database details stay outside. */
-interface ConversationRepository {
+fun interface ConversationRepository {
     suspend fun addMessage(message: ChatMessage): AppResult<Unit>
 }
 
