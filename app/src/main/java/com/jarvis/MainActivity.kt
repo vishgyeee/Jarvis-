@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     @Inject lateinit var conversationRepository: ConversationRepository
     @Inject lateinit var conversationHistoryRepository: ConversationHistoryRepository
     private val primaryConversationId = ConversationId("primary")
+    private var activeConversationId = primaryConversationId
     private var roomHistorySyncJob: Job? = null
 
 
@@ -107,6 +108,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
         tts = TextToSpeech(this, this)
         val prefs = securePrefs()
+        activeConversationId = ConversationId(prefs.getString("active_conversation_id", "primary") ?: "primary")
         provider = AiProviders.selected(this)
         saveMemory = prefs.getBoolean("save_memory", false)
         includeLongTermMemory = prefs.getBoolean("include_long_term_memory_in_cloud", false)
@@ -309,24 +311,27 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 }
             }
         }
+        val chatActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val newChatButton = Button(this).apply {
-            text = "Nayi chat / naya topic (purani baatein safe)"
+            text = "＋ New Chat"
             setOnClickListener {
-                // This is a fresh-topic shortcut, not a new conversation: never clear Room,
-                // in-memory AI context, lastQuestion, or lastAnswer.
+                createNewConversation()
                 chatInput.setText("")
                 chatInput.requestFocus()
-                android.widget.Toast.makeText(
-                    this@MainActivity,
-                    "Purani chat safe hai. Isi conversation mein naya topic likho.",
-                    android.widget.Toast.LENGTH_SHORT
-                ).show()
             }
         }
+        val historyButton = Button(this).apply {
+            text = "Chat History"
+            setOnClickListener { showConversationHistory() }
+        }
+        Jarvis3DStyle.styleButton(newChatButton)
+        Jarvis3DStyle.styleButton(historyButton)
+        chatActions.addView(newChatButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        chatActions.addView(historyButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         chatInputRef = chatInput
         root.addView(chatInput)
         root.addView(sendTextButton)
-        root.addView(newChatButton)
+        root.addView(chatActions)
 
         // Feedback learning: two taps rate the last answer. Stored locally, never uploaded.
         val feedbackRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -836,8 +841,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
      * Imports the encrypted legacy chat once, then makes Room the source of truth
      * for saved conversation history. Stable migration IDs make retries idempotent.
      */
-    private fun startRoomHistorySync() {
+    private fun startRoomHistorySync(conversationId: ConversationId = activeConversationId) {
         if (!saveMemory) return
+        roomHistorySyncJob?.cancel()
         roomHistorySyncJob = lifecycleScope.launch {
             val prefs = securePrefs()
             if (!prefs.getBoolean("room_history_migrated_v1", false)) {
@@ -879,7 +885,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 }
             }
 
-            when (val result = conversationHistoryRepository.getMessages(primaryConversationId)) {
+            when (val result = conversationHistoryRepository.getMessages(conversationId)) {
                 is AppResult.Success -> {
                     val recentMessages = result.value.takeLast(AiClient.MAX_HISTORY_MESSAGES)
                     while (history.length() > 0) history.remove(0)
@@ -894,7 +900,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     lastQuestion = recentMessages.lastOrNull { it.role == MessageRole.USER }?.content
                     lastAnswer = recentMessages.lastOrNull { it.role == MessageRole.ASSISTANT }?.content
                     if (recentMessages.isNotEmpty()) {
-                        statusView.text = recentMessages.joinToString("\\n\\n") { message ->
+                        statusView.text = result.value.joinToString("\\n\\n") { message ->
                             val speaker = when (message.role) {
                                 MessageRole.USER -> "Aap"
                                 MessageRole.ASSISTANT -> "Jarvis"
@@ -914,13 +920,13 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     }
 
     /** Writes only when the user's on-device chat-memory setting is enabled. */
-    private fun persistRoomMessage(role: MessageRole, content: String) {
+    private fun persistRoomMessage(role: MessageRole, content: String, conversationId: ConversationId = activeConversationId) {
         if (!saveMemory || content.isBlank()) return
         lifecycleScope.launch {
             roomHistorySyncJob?.join()
             val message = ChatMessage(
                 id = MessageId(UUID.randomUUID().toString()),
-                conversationId = primaryConversationId,
+                conversationId = conversationId,
                 role = role,
                 content = content,
                 createdAtEpochMillis = System.currentTimeMillis()
@@ -939,14 +945,68 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private fun clearRoomConversation() {
         lifecycleScope.launch {
             roomHistorySyncJob?.join()
-            when (conversationRepository.deleteConversation(primaryConversationId)) {
-                is AppResult.Success -> Unit
-                is AppResult.Failure -> {
+            val ids = (conversationHistoryRepository.getConversationIds() as? AppResult.Success)?.value.orEmpty()
+            var failed = false
+            (ids + primaryConversationId).distinct().forEach { id ->
+                if (conversationRepository.deleteConversation(id) is AppResult.Failure) failed = true
+            }
+            if (failed) {
                     statusView.text = statusView.text.toString() +
                         "\\n\\nDatabase history clear nahi ho paayi. Dobara try karein."
-                }
             }
         }
+    }
+
+    private fun createNewConversation() {
+        activeConversationId = ConversationId(UUID.randomUUID().toString())
+        securePrefs().edit().putString("active_conversation_id", activeConversationId.value).apply()
+        while (history.length() > 0) history.remove(0)
+        lastQuestion = null
+        lastAnswer = null
+        statusView.text = "Nayi chat shuru ho gayi. Purani chats History mein safe hain."
+        saveHistory()
+    }
+
+    private fun showConversationHistory() {
+        if (!saveMemory) {
+            statusView.text = "Chat History ke liye Settings mein 'Chat memory save karo' ON karo."
+            return
+        }
+        lifecycleScope.launch {
+            when (val listed = conversationHistoryRepository.getConversationIds()) {
+                is AppResult.Success -> {
+                    val ids = listed.value
+                    if (ids.isEmpty()) {
+                        statusView.text = "Abhi koi saved chat nahi hai. New Chat se shuru karo."
+                        return@launch
+                    }
+                    val labels = ids.map { id ->
+                        val messages = (conversationHistoryRepository.getMessages(id) as? AppResult.Success)?.value.orEmpty()
+                        val title = messages.firstOrNull { it.role == MessageRole.USER }?.content
+                            ?.replace(Regex("\\s+"), " ")?.take(52)
+                            ?.ifBlank { null } ?: "Chat ${id.value.take(8)}"
+                        if (id == activeConversationId) "● $title (Current)" else title
+                    }.toTypedArray()
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Saved Chats")
+                        .setItems(labels) { _, index -> switchConversation(ids[index]) }
+                        .setNegativeButton("Close", null)
+                        .showJarvis3D()
+                }
+                is AppResult.Failure -> statusView.text = "Chat History load nahi ho paayi."
+            }
+        }
+    }
+
+    private fun switchConversation(conversationId: ConversationId) {
+        if (conversationId == activeConversationId) return
+        activeConversationId = conversationId
+        securePrefs().edit().putString("active_conversation_id", conversationId.value).apply()
+        while (history.length() > 0) history.remove(0)
+        lastQuestion = null
+        lastAnswer = null
+        statusView.text = "Chat load ho rahi hai..."
+        startRoomHistorySync(conversationId)
     }
 
     private fun securePrefs() = EncryptedSharedPreferences.create(
@@ -1159,7 +1219,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         history.put(JSONObject().put("role", "user").put("content", rewrite.text))
         while (history.length() > AiClient.MAX_HISTORY_MESSAGES) history.remove(0)
         saveHistory()
-        persistRoomMessage(MessageRole.USER, rewrite.text)
+        val requestConversationId = activeConversationId
+        persistRoomMessage(MessageRole.USER, rewrite.text, requestConversationId)
 
         val reading = if (AppSettings.isEmotionDetectionEnabled(this)) EmotionEngine.read(userText)
         else null
@@ -1181,15 +1242,23 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     guidance,
                     AiTaskPolicy.CHAT
                 )
-                runOnUiThread { say(reply) }
+                runOnUiThread { say(reply, requestConversationId) }
             } catch (e: Exception) {
                 val message = e.message ?: "Jawab nahi mila."
-                runOnUiThread { showError(message) }
+                runOnUiThread {
+                    if (requestConversationId == activeConversationId) showError(message)
+                    else android.widget.Toast.makeText(this, "Purani chat ka jawab nahi mila: $message", android.widget.Toast.LENGTH_LONG).show()
+                }
             }
         }.start()
     }
 
-    private fun say(reply: String) {
+    private fun say(reply: String, conversationId: ConversationId = activeConversationId) {
+        if (conversationId != activeConversationId) {
+            persistRoomMessage(MessageRole.ASSISTANT, reply, conversationId)
+            android.widget.Toast.makeText(this, "Reply purani chat mein save ho gaya.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         history.put(JSONObject().put("role", "assistant").put("content", reply))
         while (history.length() > AiClient.MAX_HISTORY_MESSAGES) history.remove(0)
         saveHistory()

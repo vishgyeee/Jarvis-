@@ -42,6 +42,16 @@ class RoomConversationRepository @Inject constructor(
         }
     }
 
+    override suspend fun getConversationIds(): AppResult<List<ConversationId>> {
+        return try {
+            AppResult.Success(database.conversationMessageDao().getConversationIds().map(::ConversationId))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            AppResult.Failure(AppError.Storage("Jarvis could not list saved conversations."))
+        }
+    }
+
     override suspend fun getMessages(
         conversationId: ConversationId
     ): AppResult<List<ChatMessage>> {
