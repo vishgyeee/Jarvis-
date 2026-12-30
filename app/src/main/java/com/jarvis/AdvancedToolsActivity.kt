@@ -875,6 +875,11 @@ class AdvancedToolsActivity : Activity() {
             showText("Screen tools", "Pehle Android Accessibility Settings mein Jarvis service manually enable karo.")
             return
         }
+        val packageName = service.activeAllowedPackage()
+        if (packageName == null) {
+            showText("Screen tools", "Active app is not in Jarvis's allowed-app list.")
+            return
+        }
         val screenText = service.readScreen().take(5000)
         val assessment = PromptInjectionShield.assess(screenText)
         val warning = if (assessment.suspicious) "\n\nPossible prompt-injection phrases: " + assessment.indicators.joinToString() else ""
@@ -884,7 +889,7 @@ class AdvancedToolsActivity : Activity() {
                 prompt("Exact screen label", "Type the exact visible label to tap") { target ->
                     val clean = target.trim().take(120)
                     if (clean.isBlank()) return@prompt
-                    val exactAction = "accessibility_tap:" + clean.lowercase(java.util.Locale.ROOT)
+                    val exactAction = "accessibility_tap:" + packageName + ":" + clean.lowercase(java.util.Locale.ROOT)
                     if (SafetyCenter.evaluate(this, exactAction) != SafetyCenter.Decision.REQUIRE_APPROVAL) {
                         showText("Blocked", "Safety policy did not allow this screen action.")
                         return@prompt
@@ -898,7 +903,7 @@ class AdvancedToolsActivity : Activity() {
                             val approved = token != null && SafetyCenter.consumeOneTimeApproval(this, exactAction, token)
                             if (!approved) showText("Blocked", "Approval expired or could not be verified.")
                             else {
-                                val ok = JarvisAccessibilityService.instance?.tapByText(clean) == true
+                                val ok = JarvisAccessibilityService.instance?.tapByText(clean, packageName) == true
                                 SafetyCenter.record(this, if (ok) "APPROVED_ACCESSIBILITY_TAP" else "ACCESSIBILITY_TAP_TARGET_NOT_FOUND")
                                 showText("Screen action", if (ok) "Approved tap performed on: " + clean else "Label not found; nothing tapped.")
                             }
@@ -909,7 +914,7 @@ class AdvancedToolsActivity : Activity() {
                 prompt("Exact screen label", "Type the exact visible label to long-press") { target ->
                     val clean = target.trim().take(120)
                     if (clean.isBlank()) return@prompt
-                    val exactAction = "accessibility_long_press:" + clean.lowercase(java.util.Locale.ROOT)
+                    val exactAction = "accessibility_long_press:" + packageName + ":" + clean.lowercase(java.util.Locale.ROOT)
                     if (SafetyCenter.evaluate(this, exactAction) != SafetyCenter.Decision.REQUIRE_APPROVAL) {
                         showText("Blocked", "Safety policy did not allow this long-press action.")
                         return@prompt
@@ -923,7 +928,7 @@ class AdvancedToolsActivity : Activity() {
                             val approved = token != null && SafetyCenter.consumeOneTimeApproval(this, exactAction, token)
                             if (!approved) showText("Blocked", "Approval expired or could not be verified.")
                             else {
-                                val ok = JarvisAccessibilityService.instance?.longPressByText(clean) == true
+                                val ok = JarvisAccessibilityService.instance?.longPressByText(clean, packageName) == true
                                 SafetyCenter.record(this, if (ok) "APPROVED_ACCESSIBILITY_LONG_PRESS" else "ACCESSIBILITY_LONG_PRESS_TARGET_NOT_FOUND")
                                 showText("Screen action", if (ok) "Approved long-press performed on: " + clean else "No long-clickable target found; nothing held.")
                             }
