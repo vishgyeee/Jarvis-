@@ -9,7 +9,7 @@ object AppControlStore {
     private const val KEY_ALLOW_ALL = "app_control_allow_all"
     private const val KEY_ALLOWED = "app_control_allowed"
 
-    fun allowAll(context: Context): Boolean = prefs(context).getBoolean(KEY_ALLOW_ALL, true)
+    fun allowAll(context: Context): Boolean = prefs(context).getBoolean(KEY_ALLOW_ALL, false)
 
     fun setAllowAll(context: Context, allowAll: Boolean) {
         prefs(context).edit().putBoolean(KEY_ALLOW_ALL, allowAll).apply()
@@ -32,7 +32,7 @@ object AppControlStore {
         AppControlPolicy.reason(packageName, allowed(context), allowAll(context))
 
     fun reset(context: Context) {
-        prefs(context).edit().remove(KEY_ALLOWED).putBoolean(KEY_ALLOW_ALL, true).apply()
+        prefs(context).edit().remove(KEY_ALLOWED).putBoolean(KEY_ALLOW_ALL, false).apply()
         SafetyCenter.record(context, "APP_CONTROL_RESET")
     }
 
