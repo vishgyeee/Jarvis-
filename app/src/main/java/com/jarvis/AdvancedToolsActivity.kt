@@ -47,9 +47,7 @@ class AdvancedToolsActivity : Activity() {
         addButton(content, "Screen understanding settings") {
             startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
-        addButton(content, "GitHub Developer: open project (read-only)") {
-            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/vishgyeee/Jarvis-")))
-        }
+        addButton(content, "GitHub Developer: repo status, CI, issues (read-only)") { githubStatus() }
         addButton(content, "Local Privacy Center: data & cloud consent") { privacyCenter() }
         addButton(content, "Offline Mode: show available local tools") {
             showText("Offline tools", AdvancedFeatureEngine.offlineCapabilities().joinToString("\n• ", "• "))
@@ -60,6 +58,7 @@ class AdvancedToolsActivity : Activity() {
         addButton(content, "Voice Workflow Builder: speak a routine") { startVoiceRoutineDraft() }
         addButton(content, "Quiet Hours: toggle 22:00–07:00") { quietHoursMenu() }
         addButton(content, "Customize Quiet Hours") { customizeQuietHours() }
+        addButton(content, "Reminders: view / cancel pending") { reminderMenu() }
         addButton(content, "Clear activity log") {
             AlertDialog.Builder(this).setMessage("Clear the local activity log?")
                 .setNegativeButton("Cancel", null)
@@ -69,10 +68,10 @@ class AdvancedToolsActivity : Activity() {
                 }.show()
         }
         addButton(content, "Proactive Alerts: reminder status") {
-            showText("Proactive alerts", "Local voice reminders and reboot recovery are enabled in code. Android battery rules and notification permission affect delivery.")
+            showText("Proactive alerts", "Local voice reminders, reboot recovery (missed reminders are delivered after reboot), quiet hours and a view/cancel list are available. Android battery rules and notification permission affect delivery; device testing is still pending.")
         }
         addButton(content, "Hinglish Voice status") {
-            showText("Voice", "Hindi/English selection and speech interruption are available. True streaming Hinglish recognition and a low-power wake-word model are not implemented yet.")
+            showText("Voice", "Available: Hindi/English selection, Hinglish wake-word variants, 'Jarvis' then command follow-up, stop command ('ruko'), self-voice filtering and shared speech speed. Not implemented yet: a low-power wake-word model and true streaming mixed-language recognition.")
         }
         addButton(content, "Safety Approval Gate status") {
             showText("Safety gate", "Sensitive actions are classified as requiring approval. Actions without a complete exact-action confirmation UI remain blocked; no silent send, publish, merge, trade or access-control action.")
@@ -91,11 +90,11 @@ class AdvancedToolsActivity : Activity() {
         val cloudAllowed = SafetyCenter.isCloudAiAllowed(this)
         val memoryCount = LongTermMemory.all(this).size
         val documents = DocumentVault.list(this)
-        val summary = "Local data on this device:\\n" +
-            "• Long-term memory facts: $memoryCount\\n" +
-            "• Encrypted vault documents: ${documents.size}\\n" +
-            "• Activity log entries: ${SafetyCenter.activityLog(this).size}\\n" +
-            "• Cloud AI sharing: ${if (cloudAllowed) "ON (consented)" else "OFF (default)"}\\n\\n" +
+        val summary = "Local data on this device:\n" +
+            "• Long-term memory facts: $memoryCount\n" +
+            "• Encrypted vault documents: ${documents.size}\n" +
+            "• Activity log entries: ${SafetyCenter.activityLog(this).size}\n" +
+            "• Cloud AI sharing: ${if (cloudAllowed) "ON (consented)" else "OFF (default)"}\n\n" +
             "Memory, vault and profile data stay local unless you explicitly export or share them. " +
             "Cloud AI consent only controls provider requests; it does not mean other phone apps are monitored."
         AlertDialog.Builder(this).setTitle("Local Privacy Center")
@@ -132,6 +131,86 @@ class AdvancedToolsActivity : Activity() {
                     showText("Cloud AI consent", "Cloud AI is OFF. Online AI requests are blocked by the consent setting.")
                 }
             }.show()
+    }
+
+    private fun githubStatus() {
+        if (SafetyCenter.isKillSwitchActive(this)) {
+            showText("GitHub status blocked", "Emergency Stop active hai.")
+            return
+        }
+        prompt("GitHub Developer (read-only)", "owner/repo — khali chhodo to vishgyeee/Jarvis-") { input ->
+            val slug = input.trim().ifBlank { "vishgyeee/Jarvis-" }
+            if (GitHubRepository.parseSlug(slug) == null) {
+                showText("Invalid repo", "Repo ko owner/repo format mein likho, jaise vishgyeee/Jarvis-")
+                return@prompt
+            }
+            SafetyCenter.record(this, "GITHUB_STATUS_REQUESTED")
+            status.text = "GitHub status la raha hoon…"
+            Thread {
+                try {
+                    val snapshot = GitHubRepository.fetchSnapshot(slug)
+                    runOnUiThread { showGitHubSnapshot(snapshot) }
+                } catch (error: Exception) {
+                    runOnUiThread {
+                        showText("GitHub status unavailable", error.message ?: "Could not reach GitHub.")
+                    }
+                }
+            }.start()
+        }
+    }
+
+    private fun showGitHubSnapshot(snapshot: GitHubRepository.Snapshot) {
+        if (isFinishing || isDestroyed) return
+        val text = buildString {
+            appendLine("Latest commit: ${snapshot.latestCommit}")
+            appendLine("CI: ${snapshot.ci}")
+            appendLine()
+            appendLine("Open pull requests (${snapshot.pullRequests.size}):")
+            if (snapshot.pullRequests.isEmpty()) appendLine("• none")
+            snapshot.pullRequests.forEach { appendLine("• #${it.number} ${it.title}") }
+            appendLine()
+            appendLine("Open issues (${snapshot.issues.size}):")
+            if (snapshot.issues.isEmpty()) appendLine("• none")
+            snapshot.issues.forEach { appendLine("• #${it.number} ${it.title}") }
+            appendLine()
+            append("Read-only: Jarvis kuch merge, push ya change nahi karta.")
+        }
+        status.text = "GitHub: ${snapshot.slug}"
+        AlertDialog.Builder(this).setTitle(snapshot.slug)
+            .setMessage(text)
+            .setNeutralButton("Open on GitHub") { _, _ ->
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/${snapshot.slug}")))
+            }
+            .setPositiveButton("Close", null)
+            .show()
+    }
+
+    private fun reminderMenu() {
+        val items = ReminderReceiver.listSaved(this)
+        if (items.isEmpty()) {
+            showText("Reminders", "Koi pending reminder nahi hai.")
+            return
+        }
+        val format = java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.getDefault())
+        val labels = items.map { format.format(java.util.Date(it.at)) + " — " + it.message.take(60) }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Pending reminders (tap to cancel)")
+            .setItems(labels) { _, index ->
+                val item = items[index]
+                AlertDialog.Builder(this).setTitle("Reminder cancel karein?")
+                    .setMessage(item.message)
+                    .setNegativeButton("Rakho", null)
+                    .setPositiveButton("Cancel reminder") { _, _ ->
+                        ReminderReceiver.cancel(this, item.id)
+                        Toast.makeText(this, "Reminder cancel ho gaya", Toast.LENGTH_SHORT).show()
+                        reminderMenu()
+                    }.show()
+            }
+            .setNeutralButton("Sab cancel karo") { _, _ ->
+                items.forEach { ReminderReceiver.cancel(this, it.id) }
+                showText("Reminders", "${items.size} reminder cancel kar diye.")
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun startVoiceRoutineDraft() {
@@ -231,7 +310,9 @@ class AdvancedToolsActivity : Activity() {
         parent.addView(Button(this).apply { text = label; setOnClickListener { action() } })
     }
 
+    // Results from background threads can arrive after the screen was closed; showing a dialog then crashes.
     private fun showText(title: String, message: String) {
+        if (isFinishing || isDestroyed) return
         AlertDialog.Builder(this).setTitle(title).setMessage(message)
             .setPositiveButton("OK", null).show()
     }
@@ -483,6 +564,7 @@ class AdvancedToolsActivity : Activity() {
     }
 
     private fun showResearchResults(result: ResearchRepository.Result) {
+        if (isFinishing || isDestroyed) return
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(32, 24, 32, 24)
@@ -519,7 +601,7 @@ class AdvancedToolsActivity : Activity() {
             content.addView(TextView(this).apply { text = "No matching pages found." })
         }
         scroll.addView(content)
-        val dialog = AlertDialog.Builder(this)
+        AlertDialog.Builder(this)
             .setTitle("Deep Research — ${result.sources.size} sources")
             .setView(scroll)
             .setPositiveButton("Done", null)
@@ -585,6 +667,7 @@ class AdvancedToolsActivity : Activity() {
     }
 
     private fun showResearchReport(result: ResearchRepository.Result, report: String) {
+        if (isFinishing || isDestroyed) return
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(32, 24, 32, 24)
@@ -656,6 +739,8 @@ class AdvancedToolsActivity : Activity() {
             "Network interface: ${if (connected) "available" else "not detected"}",
             "Long-term memory items: ${LongTermMemory.all(this).size}",
             "Vault documents: ${DocumentVault.list(this).size}",
+            "Pending reminders: ${ReminderReceiver.listSaved(this).size}",
+            "Accessibility service: ${if (JarvisAccessibilityService.instance != null) "connected" else "not enabled"}",
             "Recovery: bounded local checks only; no permissions or security settings changed."
         )
         showText("Self-healing diagnostics", report.joinToString("\n"))
@@ -669,6 +754,8 @@ class AdvancedToolsActivity : Activity() {
             return
         }
         val screenText = service.readScreen().take(5000)
+        // The approval is bound to this app, so a tap cannot land on a different app's screen.
+        val previewPackage = service.activePackage().orEmpty()
         val assessment = PromptInjectionShield.assess(screenText)
         val warning = if (assessment.suspicious) "\n\nPossible prompt-injection phrases: " + assessment.indicators.joinToString() else ""
         AlertDialog.Builder(this).setTitle("Current screen preview")
@@ -677,23 +764,25 @@ class AdvancedToolsActivity : Activity() {
                 prompt("Exact screen label", "Type the exact visible label to tap") { target ->
                     val clean = target.trim().take(120)
                     if (clean.isBlank()) return@prompt
-                    val exactAction = "accessibility_tap:" + clean.lowercase(java.util.Locale.ROOT)
+                    val exactAction = "accessibility_tap:" + previewPackage + ":" + clean.lowercase(java.util.Locale.ROOT)
                     if (SafetyCenter.evaluate(this, exactAction) != SafetyCenter.Decision.REQUIRE_APPROVAL) {
                         showText("Blocked", "Safety policy did not allow this screen action.")
                         return@prompt
                     }
                     AlertDialog.Builder(this)
                         .setTitle("Confirm exact screen action")
-                        .setMessage("Jarvis will tap only this visible label:\n\n" + clean + "\n\nCancel if the screen or target has changed.")
+                        .setMessage("Jarvis will tap only this visible label:\n\n" + clean + "\n\nApp: " + previewPackage.ifBlank { "unknown" } + "\n\nCancel if the screen or target has changed.")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Approve this tap") { _, _ ->
                             val token = SafetyCenter.issueOneTimeApproval(this, exactAction, true)
                             val approved = token != null && SafetyCenter.consumeOneTimeApproval(this, exactAction, token)
                             if (!approved) showText("Blocked", "Approval expired or could not be verified.")
                             else {
-                                val ok = JarvisAccessibilityService.instance?.tapByText(clean) == true
+                                val ok = JarvisAccessibilityService.instance
+                                    ?.tapByText(clean, previewPackage.ifBlank { null }) == true
                                 SafetyCenter.record(this, if (ok) "APPROVED_ACCESSIBILITY_TAP" else "ACCESSIBILITY_TAP_TARGET_NOT_FOUND")
-                                showText("Screen action", if (ok) "Approved tap performed on: " + clean else "Label not found; nothing tapped.")
+                                showText("Screen action", if (ok) "Approved tap performed on: " + clean
+                                    else "Nothing tapped: label not found, several controls share it, or the app in front changed.")
                             }
                         }.show()
                 }
