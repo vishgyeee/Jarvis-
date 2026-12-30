@@ -7,11 +7,14 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.widget.TextView
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.label.ImageLabeling
+import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.util.Locale
 
 /**
- * On-device OCR for a user-selected gallery image or a photo returned by the camera app.
+ * On-device OCR and image labelling for a user-selected gallery image or camera photo.
  * Images are processed locally; no image is uploaded to Jarvis or a cloud AI provider.
  */
 class CameraTextActivity : Activity() {
@@ -19,35 +22,48 @@ class CameraTextActivity : Activity() {
     private val recognizer by lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     }
+    private val imageLabeler by lazy {
+        ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
+    }
+
+    private enum class ScanMode { TEXT, OBJECTS }
+    private var scanMode = ScanMode.TEXT
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         JarvisUi.applyTheme(AppSettings.isDarkTheme(this))
         val column = JarvisUi.column(this)
-        column.addView(JarvisUi.title(this, "CAMERA & TEXT SCAN"))
-        column.addView(JarvisUi.caption(this, "ON-DEVICE TEXT RECOGNITION"))
+        column.addView(JarvisUi.title(this, "CAMERA & IMAGE SCAN"))
+        column.addView(JarvisUi.caption(this, "ON-DEVICE RECOGNITION"))
         column.addView(
             JarvisUi.body(
                 this,
-                "Gallery se image chuno ya camera se photo lo. Text isi phone par read hoga; image Jarvis server ya cloud AI ko nahi bheji jayegi. Camera app se aayi preview image ki quality limited ho sakti hai."
+                "Gallery se image chuno ya camera se photo lo. Text aur image labels isi phone par process honge; image cloud AI ko nahi bheji jayegi."
             )
         )
         column.addView(
-            JarvisUi.actionButton(this, "GALLERY SE IMAGE CHUNO", "Image par likha text padho", JarvisUi.ACCENT_SOFT) {
+            JarvisUi.actionButton(this, "IMAGE KA TEXT PADHO", "OCR mode", JarvisUi.ACCENT_SOFT) {
+                scanMode = ScanMode.TEXT
                 openGallery()
             }
         )
         column.addView(
-            JarvisUi.actionButton(this, "CAMERA SE PHOTO LO", "Camera app khulega", JarvisUi.ACCENT) {
+            JarvisUi.actionButton(this, "IMAGE MEIN OBJECTS PEHCHANO", "On-device image labels", JarvisUi.ACCENT) {
+                scanMode = ScanMode.OBJECTS
+                openGallery()
+            }
+        )
+        column.addView(
+            JarvisUi.actionButton(this, "CAMERA SE PHOTO LO", "Current scan mode use hoga", JarvisUi.ACCENT) {
                 openCamera()
             }
         )
         resultView = JarvisUi.body(this, "Abhi koi image select nahi ki gayi.")
         column.addView(resultView)
-        column.addView(JarvisUi.plainButton(this, "TEXT COPY KARO") {
+        column.addView(JarvisUi.plainButton(this, "RESULT COPY KARO") {
             val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Jarvis OCR text", resultView.text))
-            JarvisUi.toast(this, "Text copy ho gaya.")
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Jarvis image scan", resultView.text))
+            JarvisUi.toast(this, "Result copy ho gaya.")
         })
         setContentView(JarvisUi.screen(this, column))
     }
@@ -91,15 +107,20 @@ class CameraTextActivity : Activity() {
     }
 
     private fun process(image: InputImage) {
+        when (scanMode) {
+            ScanMode.TEXT -> processText(image)
+            ScanMode.OBJECTS -> processLabels(image)
+        }
+    }
+
+    private fun processText(image: InputImage) {
         resultView.text = "Image ka text phone par read ho raha hai…"
         recognizer.process(image)
             .addOnSuccessListener { visionText ->
                 val extracted = visionText.text.trim()
                 resultView.text = if (extracted.isBlank()) {
                     "Koi readable text nahi mila. Image clear karke dobara try karo."
-                } else {
-                    extracted
-                }
+                } else extracted
                 SafetyCenter.record(this, "ON_DEVICE_OCR_COMPLETED")
             }
             .addOnFailureListener {
@@ -108,13 +129,37 @@ class CameraTextActivity : Activity() {
             }
     }
 
+    private fun processLabels(image: InputImage) {
+        resultView.text = "Image ke objects aur scene phone par analyse ho rahe hain…"
+        imageLabeler.process(image)
+            .addOnSuccessListener { labels ->
+                val ranked = labels.sortedByDescending { it.confidence }.take(MAX_LABELS)
+                resultView.text = if (ranked.isEmpty()) {
+                    "Koi clear object/scene label nahi mila. Dusri image try karo."
+                } else {
+                    "Image mein ye cheezein ho sakti hain:\n" + ranked.joinToString("\n") {
+                        "• ${it.text} — ${String.format(Locale.ROOT, "%.0f", it.confidence * 100)}% confidence"
+                    } + "\n\nNote: Ye AI labels andaze hain, guaranteed identification nahi."
+                }
+                SafetyCenter.record(this, "ON_DEVICE_IMAGE_LABELS_COMPLETED")
+            }
+            .addOnFailureListener {
+                resultView.text = "Image labels nahi mil sake. Dusri image try karo."
+                SafetyCenter.record(this, "ON_DEVICE_IMAGE_LABELS_FAILED")
+            }
+    }
+
     override fun onDestroy() {
-        if (::resultView.isInitialized) recognizer.close()
+        if (::resultView.isInitialized) {
+            recognizer.close()
+            imageLabeler.close()
+        }
         super.onDestroy()
     }
 
     companion object {
         private const val REQUEST_GALLERY = 601
         private const val REQUEST_CAMERA = 602
+        private const val MAX_LABELS = 10
     }
 }
