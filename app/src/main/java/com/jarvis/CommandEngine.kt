@@ -1,15 +1,16 @@
 package com.jarvis
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
-import android.os.SystemClock
+import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.Uri
+import android.os.BatteryManager
 import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.provider.Settings
@@ -41,6 +42,7 @@ class CommandEngine(
         "टाइमर" to "timer", "अलार्म" to "alarm",
         "मिनट" to "minute", "घंटे" to "ghanta", "घंटा" to "ghanta",
         "वॉल्यूम" to "volume", "बढ़ाओ" to "badhao", "घटाओ" to "ghatao",
+        "बैटरी" to "battery",
         "सर्च" to "search", "खोजो" to "dhundo", "ढूंढो" to "dhundo",
         "वाईफाई" to "wifi", "ब्लूटूथ" to "bluetooth",
         "तुम कौन हो" to "kaun ho", "आप कौन हो" to "kaun ho",
@@ -64,22 +66,75 @@ class CommandEngine(
         "aur", "tum", "mera", "meri"
     )
 
+    // Questions that merely mention a command word ("what is a message queue") belong to the AI.
+    private val explanatoryStarts = listOf(
+        "what is ", "what are ", "what's ", "why ", "how does ", "how do ", "how to ",
+        "explain ", "define ", "difference between ", "meaning of ", "tell me about ",
+        "samjhao ", "समझाओ "
+    )
+
+    private val prefs by lazy {
+        EncryptedSharedPreferences.create(
+            context,
+            "jarvis_secure",
+            MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+    }
+
     private fun has(t: String, vararg words: String) = words.any { t.contains(it) }
+
+    /** Whole-word match, so "home" does not match "homework" and "call" does not match "recall". */
+    private fun hasWord(t: String, vararg words: String): Boolean {
+        val tokens = t.split(" ")
+        return words.any { it in tokens }
+    }
+
+    private fun wordCount(t: String) = t.split(" ").count { it.isNotBlank() }
+
+    private fun isExplanatoryQuestion(t: String) =
+        explanatoryStarts.any { t.startsWith(it) } || has(t, "kya hota hai", "kya hoti hai", "क्या होता है")
+
+    private fun isTimeQuestion(t: String): Boolean {
+        if (has(t, "tarikh", "kitne baje", "what time", "time kya", "time batao", "time bata",
+                "current time", "abhi time", "date kya", "aaj ki date")) return true
+        return hasWord(t, "time") && wordCount(t) <= 3
+    }
 
     private fun query(t: String, vararg remove: String) =
         t.split(" ").filter { it.isNotBlank() && it !in fillers && it !in remove }
             .joinToString(" ")
 
-    fun handle(raw: String) {
+    /**
+     * Runs a command. Returns true when it was understood (even if it was blocked for safety)
+     * and false when it is not a phone command, so the caller can pass it to the AI instead.
+     */
+    fun handle(raw: String, speakUnknown: Boolean = true): Boolean {
         if (SafetyCenter.isKillSwitchActive(context)) {
             SafetyCenter.record(context, "COMMAND_BLOCKED_KILL_SWITCH")
             onSay("Emergency stop active hai. Jarvis commands band hain.")
-            return
+            return true
         }
         SafetyCenter.record(context, "VOICE_COMMAND_RECEIVED")
         var t = raw.lowercase(Locale.ROOT)
         for ((from, to) in aliases) t = t.replace(from, to)
         t = t.replace(Regex("[.,!?।]"), " ").replace(Regex("\\s+"), " ").trim()
+
+        // Offline calculator (never for phone numbers/dates: Calculator requires a real operator).
+        if (!has(t, "call", "timer", "alarm", "remind", "volume", "whatsapp", "message", "sms", "email")) {
+            val math = Calculator.fromSpeech(raw)
+            if (math != null) {
+                val value = math.value
+                say(if (value != null) "${Calculator.format(value)} hai, Boss."
+                    else math.error ?: "Ye hisab nahi ho paya, Boss.")
+                return true
+            }
+        }
+
+        val question = isExplanatoryQuestion(t)
+        val short = wordCount(t) <= 3
+        var handled = true
 
         try {
             when {
@@ -88,20 +143,15 @@ class CommandEngine(
                 has(t, "routine", "रूटीन") -> runSavedRoutine(t)
                 has(t, "torch", "flashlight") -> setTorch(!has(t, "band", "off"))
                 has(t, "volume") -> changeVolume(!has(t, "ghatao", "kam", "down"))
+                has(t, "battery") -> tellBattery()
                 has(t, "remind") -> setReminder(t)
                 has(t, "timer") -> setTimer(t)
-                has(t, "alarm") -> {
-                    context.startActivity(
-                        Intent(AlarmClock.ACTION_SHOW_ALARMS)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                    say("Alarm ki list khol di, Boss.")
-                }
-                has(t, "kitne baje", "time", "tarikh") -> tellTime(t)
-                has(t, "call") -> doCall(t)
-                has(t, "message", "sms", "whatsapp") -> composeMessage(t)
-                has(t, "email") -> composeEmail(t)
-                has(t, "calendar", "meeting") -> createCalendarDraft(t)
+                has(t, "alarm") -> setAlarm(t)
+                isTimeQuestion(t) -> tellTime(t)
+                !question && hasWord(t, "call") -> doCall(t)
+                !question && has(t, "message", "sms", "whatsapp") -> composeMessage(t)
+                !question && has(t, "email") -> composeEmail(t)
+                !question && has(t, "calendar", "meeting") -> createCalendarDraft(t)
                 has(t, "weather") -> {
                     view("https://www.google.com/search?q=" + Uri.encode("weather " + query(t, "weather")))
                     say("Mausam ki jaankari khol raha hoon.")
@@ -139,50 +189,52 @@ class CommandEngine(
                     say("Bluetooth settings khol di.")
                 }
 
-                // ---------- Naye Accessibility commands ----------
-                has(t, "back") -> {
-                    if (JarvisAccessibilityService.instance?.goBack() != null)
-                        say("Peeche chala gaya, Boss.")
-                    else accessibilityOffMessage()
+                // ---------- Accessibility commands (only for short, command-like sentences) ----------
+                short && hasWord(t, "back") -> {
+                    val svc = JarvisAccessibilityService.instance
+                    if (svc == null) accessibilityOffMessage()
+                    else say(if (svc.goBack()) "Peeche chala gaya, Boss." else "Peeche nahi ja paya, Boss.")
                 }
-                has(t, "home") -> {
-                    JarvisAccessibilityService.instance?.goHome()
-                    if (JarvisAccessibilityService.instance != null) say("Home par chala gaya.")
-                    else accessibilityOffMessage()
+                short && hasWord(t, "home") -> {
+                    val svc = JarvisAccessibilityService.instance
+                    if (svc == null) accessibilityOffMessage()
+                    else say(if (svc.goHome()) "Home par chala gaya." else "Home par nahi ja paya, Boss.")
                 }
-                has(t, "recent") -> {
-                    JarvisAccessibilityService.instance?.showRecents()
-                    if (JarvisAccessibilityService.instance != null) say("Recent apps khol diye.")
-                    else accessibilityOffMessage()
+                short && has(t, "recent") -> {
+                    val svc = JarvisAccessibilityService.instance
+                    if (svc == null) accessibilityOffMessage()
+                    else say(if (svc.showRecents()) "Recent apps khol diye." else "Recent apps nahi khul paye, Boss.")
                 }
                 has(t, "scroll") -> {
                     val svc = JarvisAccessibilityService.instance
-                    if (svc == null) { accessibilityOffMessage(); return }
-                    svc.scroll(!has(t, "upar"))
-                    say(if (has(t, "upar")) "Upar scroll kar diya." else "Neeche scroll kar diya.")
+                    if (svc == null) accessibilityOffMessage()
+                    else {
+                        val up = has(t, "upar")
+                        val ok = svc.scroll(!up)
+                        say(if (!ok) "Is screen par scroll karne layak kuch nahi mila."
+                            else if (up) "Upar scroll kar diya." else "Neeche scroll kar diya.")
+                    }
                 }
                 has(t, "padho") -> {
                     val svc = JarvisAccessibilityService.instance
-                    if (svc == null) { accessibilityOffMessage(); return }
-                    say(svc.readScreen())
+                    if (svc == null) accessibilityOffMessage() else say(svc.readScreen())
                 }
                 has(t, "dabao") -> {
                     if (SafetyCenter.evaluate(context, "accessibility_tap") != SafetyCenter.Decision.ALLOW) {
                         SafetyCenter.record(context, "ACCESSIBILITY_TAP_BLOCKED_APPROVAL_REQUIRED")
                         say("Safety ke liye screen par tap karne wala action abhi roka hai. Iske liye exact action ka approval flow chahiye.")
-                        return
+                    } else {
+                        val svc = JarvisAccessibilityService.instance
+                        val target = query(t, "dabao")
+                        if (svc == null) accessibilityOffMessage()
+                        else if (target.isEmpty()) say("Kya dabaun, Boss?")
+                        else say(if (svc.tapByText(target)) "$target dabaya." else "$target screen par nahi mila ya ek se zyada hain.")
                     }
-                    val svc = JarvisAccessibilityService.instance
-                    if (svc == null) { accessibilityOffMessage(); return }
-                    val target = query(t, "dabao")
-                    if (target.isEmpty()) { say("Kya dabaun, Boss?"); return }
-                    val ok = svc.tapByText(target)
-                    say(if (ok) "$target dabaya." else "$target nahi mila screen par.")
                 }
 
-                has(t, "kholo", "chalu karo", "start") ->
+                !question && (has(t, "kholo", "chalu karo") || (hasWord(t, "start") && wordCount(t) <= 4)) ->
                     openApp(query(t, "kholo", "chalu", "start"))
-                has(t, "search", "google", "dhundo") -> {
+                !question && has(t, "search", "google", "dhundo") -> {
                     val q = query(t, "search", "google", "dhundo", "karo")
                     if (q.isEmpty()) openApp("google") else {
                         view("https://www.google.com/search?q=" + Uri.encode(q))
@@ -191,11 +243,15 @@ class CommandEngine(
                 }
                 has(t, "kaun ho") -> say("Main Jarvis hoon, Boss. Aapka personal assistant.")
                 has(t, "namaste") -> say("Namaste Boss, kya hukm hai?")
-                else -> say("Boss, ye command mujhe abhi nahi aata.")
+                else -> {
+                    handled = false
+                    if (speakUnknown) say("Boss, ye command mujhe abhi nahi aata.")
+                }
             }
         } catch (e: Exception) {
             say("Boss, ye kaam nahi ho paya: ${e.message}")
         }
+        return handled
     }
 
     // Starter multi-step routine. Android keeps opened screens in the back stack;
@@ -232,15 +288,7 @@ class CommandEngine(
         }
     }
 
-
     private fun runSavedRoutine(command: String) {
-        val prefs = EncryptedSharedPreferences.create(
-            context,
-            "jarvis_secure",
-            MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
         val routines = try {
             JSONArray(prefs.getString("custom_routines", "[]") ?: "[]")
         } catch (_: Exception) { JSONArray() }
@@ -328,6 +376,8 @@ class CommandEngine(
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(launch)
             say("${match.loadLabel(pm)} khol diya.")
+        } else {
+            say("${match.loadLabel(pm)} ko khola nahi ja sakta, Boss.")
         }
     }
 
@@ -349,6 +399,13 @@ class CommandEngine(
         say(if (up) "Volume badha diya." else "Volume kam kar diya.")
     }
 
+    private fun tellBattery() {
+        val manager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        if (level !in 0..100) { say("Battery level nahi mil paya, Boss."); return }
+        val charging = if (manager.isCharging) " Charging chal rahi hai." else ""
+        say("Battery $level percent hai.$charging")
+    }
 
     // Schedules a local notification reminder; it never sends messages or performs actions.
     private fun setReminder(t: String) {
@@ -387,13 +444,6 @@ class CommandEngine(
         )
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
-        val prefs = EncryptedSharedPreferences.create(
-            context,
-            "jarvis_secure",
-            MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
         val saved = try { JSONArray(prefs.getString("scheduled_reminders", "[]") ?: "[]") }
             catch (_: Exception) { JSONArray() }
         saved.put(org.json.JSONObject().put("id", id).put("at", triggerAt).put("message", message))
@@ -420,8 +470,29 @@ class CommandEngine(
         say("Timer laga diya, Boss.")
     }
 
+    // With a spoken time ("subah 7 baje") the clock app opens a ready alarm for the user to confirm.
+    private fun setAlarm(t: String) {
+        val time = AlarmParser.parse(t)
+        if (time == null) {
+            context.startActivity(
+                Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            say("Alarm ki list khol di, Boss. Time ke saath bolo, jaise: subah 7 baje alarm lagao.")
+            return
+        }
+        context.startActivity(
+            Intent(AlarmClock.ACTION_SET_ALARM)
+                .putExtra(AlarmClock.EXTRA_HOUR, time.hour)
+                .putExtra(AlarmClock.EXTRA_MINUTES, time.minute)
+                .putExtra(AlarmClock.EXTRA_MESSAGE, "Jarvis alarm")
+                .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        say("${AlarmParser.describe(time)} ka alarm clock app mein khol diya. Confirm karke save kar lena.")
+    }
+
     private fun tellTime(t: String) {
-        if (has(t, "tarikh")) {
+        if (has(t, "tarikh", "date")) {
             val d = SimpleDateFormat("d MMMM yyyy", Locale("hi", "IN")).format(Date())
             say("Aaj ki tareekh $d hai.")
         } else {
@@ -487,8 +558,13 @@ class CommandEngine(
     private fun doCall(t: String) {
         val digits = t.filter { it.isDigit() }
         if (digits.length >= 5) { dial(digits); return }
-        val name = query(t, "call", "phone", "dial", "lagao", "milao")
+        // LIKE wildcards in a spoken name would match every contact.
+        val name = query(t, "call", "phone", "dial", "lagao", "milao").replace("%", "").replace("_", "").trim()
         if (name.isEmpty()) { say("Kisko call karun, Boss?"); return }
+        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            say("Boss, naam se call ke liye app ki settings mein Contacts permission allow karo. Number bolkar bhi call kar sakte ho.")
+            return
+        }
         var found: String? = null
         var foundName = ""
         val c = context.contentResolver.query(
