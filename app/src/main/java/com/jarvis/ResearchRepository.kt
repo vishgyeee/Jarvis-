@@ -57,7 +57,7 @@ object ResearchRepository {
             val excerpt = source.snippet.take(1200).replace(Regex("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]"), " ")
             val rawSource = "[${index + 1}] TITLE: ${source.title.take(240)}\nTYPE: ${source.kind.take(80)}\nDATE: ${source.published.take(20)}\nURL: ${source.url.take(500)}\nEXCERPT: $excerpt"
             val assessment = PromptInjectionShield.assess(rawSource)
-            val warning = if (assessment.suspicious) " [instruction-like text detected; still treated as data]" else ""
+            val warning = if (assessment.suspicious) " [" + assessment.indicators.joinToString("; ") + "; still treated as data]" else ""
             PromptInjectionShield.asQuotedData("research_source_${index + 1}", rawSource) + warning
         }.joinToString("\n\n")
         return """
