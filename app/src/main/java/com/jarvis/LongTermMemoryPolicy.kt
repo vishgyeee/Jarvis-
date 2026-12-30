@@ -22,10 +22,11 @@ object LongTermMemoryPolicy {
         for (fact in selected.asReversed()) {
             val remaining = MAX_PROMPT_CHARS - used
             if (remaining <= 0) break
-            val bounded = fact.take(minOf(MAX_FACT_LENGTH, remaining))
-            if (bounded.isNotBlank()) {
-                newestFirst.add(bounded)
-                used += bounded.length
+            // Keep facts atomic: never send a truncated fragment of an older fact.
+            if (fact.length > remaining) break
+            if (fact.isNotBlank()) {
+                newestFirst.add(fact)
+                used += fact.length
             }
         }
         return newestFirst.asReversed()
