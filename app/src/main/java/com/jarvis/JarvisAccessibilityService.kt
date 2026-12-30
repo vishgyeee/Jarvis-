@@ -82,15 +82,21 @@ class JarvisAccessibilityService : AccessibilityService() {
     fun showRecents() = performGlobalAction(GLOBAL_ACTION_RECENTS)
 
     /** All screen access is scoped to the user's per-app allow-list. */
-    private fun allowedRoot(): AccessibilityNodeInfo? {
+    private fun allowedRoot(expectedPackage: String? = null): AccessibilityNodeInfo? {
         val root = rootInActiveWindow ?: return null
         val activePackage = root.packageName?.toString().orEmpty()
-        if (activePackage.isBlank() || !AppControlStore.isControlAllowed(this, activePackage)) {
+        if (activePackage.isBlank() ||
+            (expectedPackage != null && activePackage != expectedPackage) ||
+            !AppControlStore.isControlAllowed(this, activePackage)) {
             SafetyCenter.record(this, "ACCESSIBILITY_APP_BLOCKED")
             return null
         }
         return root
     }
+
+    /** Returns the currently active package only when it is in the user's app allow-list. */
+    fun activeAllowedPackage(): String? =
+        allowedRoot()?.packageName?.toString()?.takeIf { it.isNotBlank() }
 
     fun scroll(down: Boolean): Boolean {
         val root = allowedRoot() ?: return false
@@ -140,10 +146,10 @@ class JarvisAccessibilityService : AccessibilityService() {
         }
     }
 
-    fun tapByText(target: String): Boolean {
+    fun tapByText(target: String, expectedPackage: String? = null): Boolean {
         val clean = target.trim().take(120)
         if (clean.isBlank()) return false
-        val root = allowedRoot() ?: return false
+        val root = allowedRoot(expectedPackage) ?: return false
         val node = findByText(root, normalize(clean), 0, intArrayOf(0)) ?: return false
         var clickable: AccessibilityNodeInfo? = node
         var depth = 0
@@ -157,10 +163,10 @@ class JarvisAccessibilityService : AccessibilityService() {
     }
 
     /** Performs an exact-label long press only inside an app explicitly allowed by AppControlStore. */
-    fun longPressByText(target: String): Boolean {
+    fun longPressByText(target: String, expectedPackage: String? = null): Boolean {
         val clean = target.trim().take(120)
         if (clean.isBlank()) return false
-        val root = allowedRoot() ?: return false
+        val root = allowedRoot(expectedPackage) ?: return false
         val node = findByText(root, normalize(clean), 0, intArrayOf(0)) ?: return false
         var actionTarget: AccessibilityNodeInfo? = node
         var depth = 0
