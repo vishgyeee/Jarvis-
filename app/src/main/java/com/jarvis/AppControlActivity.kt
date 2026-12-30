@@ -20,6 +20,7 @@ class AppControlActivity : Activity() {
 
     private lateinit var searchField: EditText
     private lateinit var listBox: LinearLayout
+    private lateinit var allowAllCheck: CheckBox
     private var apps: List<AppEntry> = emptyList()
     private var query: String = ""
 
@@ -33,7 +34,7 @@ class AppControlActivity : Activity() {
         column.addView(JarvisUi.caption(context, "KAUN SA APP JARVIS CHALA SAKTA HAI"))
 
         val masterCard = JarvisUi.panel(context)
-        val master = CheckBox(context).apply {
+        allowAllCheck = CheckBox(context).apply {
             text = "Saare apps allow karo (banking/UPI chhod kar)"
             textSize = 13.5f
             setTextColor(JarvisUi.TEXT)
@@ -43,7 +44,7 @@ class AppControlActivity : Activity() {
                 renderList()
             }
         }
-        masterCard.addView(master)
+        masterCard.addView(allowAllCheck)
         masterCard.addView(JarvisUi.body(context,
             "Off karne par sirf niche tick kiye gaye apps chalu honge. Banking, UPI aur wallet apps " +
                 "kisi bhi haal mein Jarvis khud control nahi karta — wahan aap khud app khol sakte ho."
@@ -103,6 +104,7 @@ class AppControlActivity : Activity() {
         val context = this
         listBox.removeAllViews()
         val allowAll = AppControlStore.allowAll(context)
+        if (allowAllCheck.isChecked != allowAll) allowAllCheck.isChecked = allowAll
         val allowed = AppControlStore.allowed(context)
         val needle = query.trim().lowercase()
         val filtered = if (needle.isEmpty()) apps
