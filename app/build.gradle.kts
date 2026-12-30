@@ -68,6 +68,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:image-labeling:17.0.9")
 
     // Compose is introduced as the new UI foundation; existing screens are migrated incrementally.
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
