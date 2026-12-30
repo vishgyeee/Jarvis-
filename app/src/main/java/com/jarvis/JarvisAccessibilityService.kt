@@ -3,6 +3,8 @@ package com.jarvis
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.graphics.Rect
+import android.graphics.Path
+import android.accessibilityservice.GestureDescription
 import android.speech.tts.TextToSpeech
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -38,6 +40,41 @@ class JarvisAccessibilityService : AccessibilityService() {
         instance = null
         tts?.shutdown()
         super.onDestroy()
+    }
+
+
+    /**
+     * Performs a bounded swipe inside the active, user-allowed app.
+     * The gesture is limited to the central 60% of the display and does not target
+     * system navigation/permission surfaces.
+     */
+    fun swipe(direction: String): Boolean {
+        val root = allowedRoot() ?: return false
+        val bounds = Rect()
+        root.getBoundsInScreen(bounds)
+        if (bounds.width() < 100 || bounds.height() < 100) return false
+
+        val metrics = resources.displayMetrics
+        val left = maxOf(bounds.left, (metrics.widthPixels * 0.20f).toInt())
+        val right = minOf(bounds.right, (metrics.widthPixels * 0.80f).toInt())
+        val top = maxOf(bounds.top, (metrics.heightPixels * 0.20f).toInt())
+        val bottom = minOf(bounds.bottom, (metrics.heightPixels * 0.80f).toInt())
+        if (right - left < 80 || bottom - top < 80) return false
+
+        val cx = (left + right) / 2f
+        val cy = (top + bottom) / 2f
+        val path = Path()
+        when (direction.lowercase(Locale.ROOT)) {
+            "left" -> { path.moveTo(right - 20f, cy); path.lineTo(left + 20f, cy) }
+            "right" -> { path.moveTo(left + 20f, cy); path.lineTo(right - 20f, cy) }
+            "up" -> { path.moveTo(cx, bottom - 20f); path.lineTo(cx, top + 20f) }
+            "down" -> { path.moveTo(cx, top + 20f); path.lineTo(cx, bottom - 20f) }
+            else -> return false
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 350L))
+            .build()
+        return dispatchGesture(gesture, null, null)
     }
 
     fun goBack() = performGlobalAction(GLOBAL_ACTION_BACK)
