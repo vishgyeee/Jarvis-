@@ -904,7 +904,33 @@ class AdvancedToolsActivity : Activity() {
                             }
                         }.showJarvis3D()
                 }
-            }.setNegativeButton("Close", null).showJarvis3D()
+            }
+            .setNeutralButton("Long-press a visible label") { _, _ ->
+                prompt("Exact screen label", "Type the exact visible label to long-press") { target ->
+                    val clean = target.trim().take(120)
+                    if (clean.isBlank()) return@prompt
+                    val exactAction = "accessibility_long_press:" + clean.lowercase(java.util.Locale.ROOT)
+                    if (SafetyCenter.evaluate(this, exactAction) != SafetyCenter.Decision.REQUIRE_APPROVAL) {
+                        showText("Blocked", "Safety policy did not allow this long-press action.")
+                        return@prompt
+                    }
+                    AlertDialog.Builder(this)
+                        .setTitle("Confirm exact long-press")
+                        .setMessage("Jarvis will long-press only this visible label:\\n\\n" + clean + "\\n\\nLong-press can open menus or reveal extra actions. Continue only if you recognise this target.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Approve this long-press") { _, _ ->
+                            val token = SafetyCenter.issueOneTimeApproval(this, exactAction, true)
+                            val approved = token != null && SafetyCenter.consumeOneTimeApproval(this, exactAction, token)
+                            if (!approved) showText("Blocked", "Approval expired or could not be verified.")
+                            else {
+                                val ok = JarvisAccessibilityService.instance?.longPressByText(clean) == true
+                                SafetyCenter.record(this, if (ok) "APPROVED_ACCESSIBILITY_LONG_PRESS" else "ACCESSIBILITY_LONG_PRESS_TARGET_NOT_FOUND")
+                                showText("Screen action", if (ok) "Approved long-press performed on: " + clean else "No long-clickable target found; nothing held.")
+                            }
+                        }.showJarvis3D()
+                }
+            }
+            .setNegativeButton("Close", null).showJarvis3D()
         SafetyCenter.record(this, "USER_INITIATED_SCREEN_PREVIEW")
     }
     private fun chooseDocument() {
