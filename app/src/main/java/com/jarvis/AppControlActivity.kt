@@ -127,7 +127,16 @@ class AppControlActivity : Activity() {
                     text = app.label + "  (banking/UPI — blocked)"
                 } else {
                     setOnCheckedChangeListener { _, checked ->
+                        if (AppControlStore.allowAll(context)) {
+                        // Preserve the currently visible safe apps when switching from allow-all.
+                        // The clicked checkbox then applies the user's actual change.
+                        val selected = apps.filterNot { it.sensitive }
+                            .map { it.packageName }.toSet()
+                        val next = if (checked) selected else selected - app.packageName
+                        AppControlStore.setSelectedPackages(context, next)
+                    } else {
                         AppControlStore.setAllowed(context, app.packageName, checked)
+                    }
                     }
                 }
             }
