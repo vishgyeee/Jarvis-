@@ -61,7 +61,7 @@ object VoiceAuthStore {
         )
         if (state.lockedUntil > now) return VoiceAuthPolicy.Result.LOCKED_OUT
 
-        return if (candidate.isNotEmpty() && AppLockPolicy.verify(
+        return if (AppLockPolicy.verify(
                 VoiceAuthPolicy.normalize(spoken), salt, hash
             )
         ) {
