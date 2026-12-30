@@ -116,7 +116,8 @@ class AdvancedToolsActivity : Activity() {
             "• Activity log entries: ${SafetyCenter.activityLog(this).size}\n" +
             "• Cloud AI sharing: ${if (cloudAllowed) "ON (consented)" else "OFF (default)"}\n\n" +
             "Memory, vault and profile data stay local unless you explicitly export or share them. " +
-            "Cloud AI consent only controls provider requests; it does not mean other phone apps are monitored."
+            "Cloud AI consent only controls provider requests; it does not mean other phone apps are monitored." +
+            "\n\nVoice privacy: speech-to-text uses Android's configured speech-recognition service. Depending on your phone and provider, audio may be processed online. The Cloud AI switch does not control that speech-recognition service. Turn off Jarvis voice listening or revoke microphone permission when you do not want it listening."
         AlertDialog.Builder(this).setTitle("Local Privacy Center")
             .setMessage(summary)
             .setNeutralButton("Export summary") { _, _ ->
