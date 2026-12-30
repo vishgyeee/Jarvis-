@@ -3,7 +3,6 @@ package com.jarvis
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -15,6 +14,7 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.text.InputType
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
@@ -27,17 +27,16 @@ import androidx.security.crypto.MasterKey
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
-
 
     private fun systemPrompt(): String {
         val style = when (responseStyle) {
@@ -65,11 +64,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var engine: CommandEngine
     private lateinit var providerButton: Button
     private lateinit var listeningButton: Button
+    private lateinit var emergencyButton: Button
     private var backgroundListening = false
     private var saveMemory = false
     private var includeLongTermMemory = false
     private var allowCloudAi = false
-    private val client = OkHttpClient()
     private val history = JSONArray()
     private var hindi = true
     private var responseStyle = 0 // 0 = balanced, 1 = concise, 2 = detailed
@@ -77,11 +76,29 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     // 0 = Claude, 1 = Gemini, 2 = OpenRouter
     private var provider = 0
 
+    // Encrypted prefs are slow to open, so open them once.
+    private val prefsStore by lazy {
+        EncryptedSharedPreferences.create(
+            this,
+            "jarvis_secure",
+            MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+    }
+
+    private fun securePrefs() = prefsStore
+
+    /** Keeps the on-screen log bounded so it never grows without limit. */
+    private fun appendStatus(text: String) {
+        statusView.text = (statusView.text.toString() + text).takeLast(6000)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
         val prefs = securePrefs()
-        provider = prefs.getInt("provider", 0)
+        provider = prefs.getInt("provider", 0).coerceIn(0, 2)
         saveMemory = prefs.getBoolean("save_memory", false)
         includeLongTermMemory = prefs.getBoolean("include_long_term_memory_in_cloud", false)
         allowCloudAi = SafetyCenter.isCloudAiAllowed(this)
@@ -92,6 +109,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             try {
                 val saved = JSONArray(prefs.getString("chat_history", "[]") ?: "[]")
                 for (i in 0 until saved.length()) history.put(saved.getJSONObject(i))
+                trimHistory()
             } catch (_: Exception) {
                 prefs.edit().remove("chat_history").apply()
             }
@@ -117,6 +135,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(0, 24, 0, 24)
         }
         val scroll = ScrollView(this).apply { addView(statusView) }
+
+        // All rarely-used controls live in a scrolling, collapsible settings panel so the mic,
+        // listening and emergency buttons are always on screen.
+        val settings = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val settingsScroll = ScrollView(this).apply {
+            addView(settings)
+            visibility = View.GONE
+        }
 
         providerButton = Button(this).apply {
             text = "Dimaag: " + providerName()
@@ -184,9 +210,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
 
-        root.addView(title)
-        root.addView(scroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         val languageButton = Button(this).apply {
             text = if (hindi) "Bhasha: Hindi" else "Language: English"
             setOnClickListener {
@@ -220,6 +243,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
 
+        // READ_CONTACTS was declared but never requested, so "call <name>" could never work.
+        val contactsPermissionButton = Button(this).apply {
+            text = "Contacts permission (naam se call)"
+            setOnClickListener {
+                if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 4)
+                } else {
+                    statusView.text = "Contacts permission pehle se allowed hai."
+                }
+            }
+        }
+
         val routineButton = Button(this).apply {
             text = "Apni Routine banao"
             setOnClickListener { showRoutineBuilder() }
@@ -240,18 +275,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 prefs.edit().putFloat("speech_rate", speechRate).apply()
                 tts?.setSpeechRate(speechRate)
                 text = "Awaaz ki speed: " + speechRateName()
-                statusView.text = "Jarvis ki bolne ki speed badal di: " + speechRateName()
+                statusView.text = "Jarvis ki bolne ki speed badal di: " + speechRateName() +
+                    ". Background listening mein agli baar start par lagu hogi."
             }
         }
 
-        root.addView(providerButton)
-        root.addView(languageButton)
-        root.addView(styleButton)
-        root.addView(speechRateButton)
-        root.addView(notificationPermissionButton)
-        root.addView(routineButton)
-        root.addView(manageRoutineButton)
-        root.addView(memoryToggle)
         val longTermMemoryCloudToggle = CheckBox(this).apply {
             text = "Include saved long-term facts in cloud AI chats (optional)"
             setTextColor(Color.WHITE)
@@ -265,7 +293,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     "Saved facts will stay on this device and will not be added to cloud prompts."
             }
         }
-        root.addView(longTermMemoryCloudToggle)
+
         val clearMemoryButton = Button(this).apply {
             text = "Saved chat memory clear karo"
             setOnClickListener {
@@ -281,7 +309,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     .show()
             }
         }
-        root.addView(clearMemoryButton)
 
         val cloudConsent = CheckBox(this).apply {
             text = "Allow sending my questions to the selected cloud AI provider"
@@ -296,30 +323,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     "Cloud AI permission OFF. Questions stay on this device and cloud requests are blocked."
             }
         }
-        root.addView(cloudConsent)
-
-        val killSwitchButton = Button(this).apply {
-            text = "EMERGENCY STOP — Jarvis band karo"
-            setOnClickListener {
-                SafetyCenter.setKillSwitch(this@MainActivity, true)
-                recognizer?.cancel()
-                tts?.stop()
-                stopService(Intent(this@MainActivity, JarvisService::class.java))
-                backgroundListening = false
-                listeningButton.text = "Background listening: OFF"
-                statusView.text = "Emergency stop active. Voice commands aur cloud AI requests blocked hain."
-            }
-        }
-        root.addView(killSwitchButton)
-
-        val resumeButton = Button(this).apply {
-            text = "Jarvis dobara chalu karo"
-            setOnClickListener {
-                SafetyCenter.setKillSwitch(this@MainActivity, false)
-                statusView.text = "Jarvis re-enabled. Background listening alag se start karna hoga."
-            }
-        }
-        root.addView(resumeButton)
 
         val activityLogButton = Button(this).apply {
             text = "Activity Log dekho"
@@ -337,7 +340,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     .show()
             }
         }
-        root.addView(activityLogButton)
 
         val advancedToolsButton = Button(this).apply {
             text = "Advanced Jarvis Features (20)"
@@ -345,19 +347,64 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 startActivity(Intent(this@MainActivity, AdvancedToolsActivity::class.java))
             }
         }
-        root.addView(advancedToolsButton)
 
-        root.addView(keyBox)
-        root.addView(saveButton)
+        // One always-visible button: emergency stop, or resume when stopped.
+        emergencyButton = Button(this).apply {
+            setOnClickListener {
+                if (SafetyCenter.isKillSwitchActive(this@MainActivity)) {
+                    SafetyCenter.setKillSwitch(this@MainActivity, false)
+                    statusView.text = "Jarvis re-enabled. Background listening alag se start karna hoga."
+                } else {
+                    SafetyCenter.setKillSwitch(this@MainActivity, true)
+                    recognizer?.cancel()
+                    tts?.stop()
+                    stopService(Intent(this@MainActivity, JarvisService::class.java))
+                    backgroundListening = false
+                    listeningButton.text = "Background listening: OFF"
+                    statusView.text = "Emergency stop active. Voice commands aur cloud AI requests blocked hain."
+                }
+                refreshEmergencyButton()
+            }
+        }
+        refreshEmergencyButton()
+
+        val settingsToggle = Button(this).apply {
+            text = "Settings ▾"
+            setOnClickListener {
+                val open = settingsScroll.visibility != View.VISIBLE
+                settingsScroll.visibility = if (open) View.VISIBLE else View.GONE
+                text = if (open) "Settings ▴" else "Settings ▾"
+            }
+        }
+
+        listOf(
+            providerButton, keyBox, saveButton, languageButton, styleButton, speechRateButton,
+            notificationPermissionButton, contactsPermissionButton, routineButton, manageRoutineButton,
+            memoryToggle, longTermMemoryCloudToggle, clearMemoryButton, cloudConsent,
+            activityLogButton, advancedToolsButton
+        ).forEach { settings.addView(it) }
+
+        root.addView(title)
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(settingsScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 2f))
         root.addView(micButton)
         root.addView(listeningButton)
+        root.addView(emergencyButton)
+        root.addView(settingsToggle)
         setContentView(root)
 
-        engine = CommandEngine(this, tts) { reply ->
-            statusView.text = statusView.text.toString() + "\n\nJarvis: " + reply
-        }
+        engine = CommandEngine(this, tts) { reply -> appendStatus("\n\nJarvis: " + reply) }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::emergencyButton.isInitialized) refreshEmergencyButton()
+    }
+
+    private fun refreshEmergencyButton() {
+        emergencyButton.text = if (SafetyCenter.isKillSwitchActive(this))
+            "Jarvis dobara chalu karo" else "EMERGENCY STOP — Jarvis band karo"
+    }
 
     private fun showRoutineManager() {
         val routines = readCustomRoutines()
@@ -505,7 +552,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
             backgroundListening = true
             listeningButton.text = "Background listening: ON"
-            statusView.text = "Background listening chalu hai. Band karne ke liye button ya notification ka Stop dabao."
+            statusView.text = "Background listening chalu hai. Bolo: \"Jarvis\" aur phir command. Band karne ke liye button ya notification ka Stop dabao."
         } catch (e: Exception) {
             backgroundListening = false
             listeningButton.text = "Background listening: OFF"
@@ -521,13 +568,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .apply()
     }
 
-    private fun securePrefs() = EncryptedSharedPreferences.create(
-        this,
-        "jarvis_secure",
-        MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    /**
+     * Claude and Gemini both require the conversation to start with a user turn. Trimming the
+     * oldest entries one at a time could leave an assistant turn first and make every later
+     * request fail with HTTP 400, so always cut back to a user turn.
+     */
+    private fun trimHistory() {
+        while (history.length() > 20 ||
+            (history.length() > 0 && history.optJSONObject(0)?.optString("role") != "user")) {
+            history.remove(0)
+        }
+    }
 
     private fun speechRateName(): String = when {
         speechRate < 0.9f -> "Slow"
@@ -548,8 +599,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun currentKey(): String {
-        val prefs = securePrefs()
-        return prefs.getString("key_$provider", "") ?: ""
+        return securePrefs().getString("key_$provider", "") ?: ""
     }
 
     private fun startListening() {
@@ -596,6 +646,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             statusView.text = if (allowed) "Reminder notifications allowed hain." else
                 "Notifications allow nahi hui. Android Settings mein Jarvis notifications on kar sakte ho."
+        } else if (requestCode == 4) {
+            val allowed = checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
+                PackageManager.PERMISSION_GRANTED
+            statusView.text = if (allowed) "Contacts permission allowed. Ab bolo: Jarvis, <naam> ko call karo." else
+                "Contacts permission nahi mili. Naam se call ke bajay number bolkar call kar sakte ho."
         }
     }
 
@@ -617,9 +672,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (text.isNullOrBlank()) {
                 statusView.text = "Kuch sunai nahi diya. Dobara bolo."
             } else {
-                if (text.equals("ruko", ignoreCase = true) ||
-                    text.equals("रुको", ignoreCase = true) ||
-                    text.equals("stop", ignoreCase = true)) {
+                if (VoiceCommands.isStop(text)) {
                     tts?.stop()
                     statusView.text = "Theek hai, bolna rok diya."
                 } else {
@@ -630,29 +683,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    // Pehle fixed commands try karo, wo na samjhe to AI ko bhejo
+    // Phone commands first; anything that is not a command goes to the AI.
     private fun handleOrAsk(raw: String) {
         if (SafetyCenter.isKillSwitchActive(this)) {
             statusView.text = "Emergency stop active hai. Jarvis commands filhaal band hain."
             return
         }
-        val t = raw.lowercase(Locale.ROOT)
-        val knownWords = listOf(
-            "torch", "volume", "timer", "alarm", "kitne baje", "time", "tarikh",
-            "call", "youtube", "maps", "raasta", "wifi", "bluetooth", "kholo",
-            "chalu karo", "search", "google", "kaun ho", "namaste", "व्हाट्सएप",
-            "टॉर्च", "टाइमर", "कॉल", "यूट्यूब", "खोलो",
-            "message", "मैसेज", "संदेश", "sms", "व्हाट्सएप", "ईमेल", "email",
-            "calendar", "कैलेंडर", "meeting", "मीटिंग", "weather", "मौसम",
-            "news", "न्यूज़", "समाचार", "remind", "reminder", "याद दिलाना", "याद दिला देना",
-            "camera", "कैमरा", "gallery", "गैलरी",
-            "subah", "सुबह", "morning", "routine", "रूटीन", "setup", "सेटअप"
-        )
-        if (knownWords.any { t.contains(it) }) {
-            engine.handle(raw)
-        } else {
-            askAI(raw)
-        }
+        if (!engine.handle(raw, speakUnknown = false)) askAI(raw)
     }
 
     private fun askAI(userText: String) {
@@ -661,49 +698,82 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         if (!SafetyCenter.isCloudAiAllowed(this)) {
-            statusView.text = "Cloud AI permission OFF hai. Consent checkbox ON karo tabhi question provider ko bheja jayega."
+            statusView.text = "Ye phone command nahi hai, aur Cloud AI permission OFF hai. Settings mein consent ON karo tabhi sawal provider ko bheja jayega."
             SafetyCenter.record(this, "CLOUD_AI_REQUEST_BLOCKED")
             return
         }
-        SafetyCenter.record(this, "CLOUD_AI_REQUEST_SENT")
         val key = currentKey()
         if (key.isEmpty()) {
             val reply = "Boss, ye command mujhe nahi aata. ${providerName()} ki API key daalo to main har sawal ka jawab de paunga."
-            statusView.text = statusView.text.toString() + "\n\nJarvis: " + reply
+            appendStatus("\n\nJarvis: " + reply)
             tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
             return
         }
-        statusView.text = statusView.text.toString() + "\n\nJarvis soch raha hai..."
+        // Logged only when a request really leaves the phone.
+        SafetyCenter.record(this, "CLOUD_AI_REQUEST_SENT")
+        appendStatus("\n\nJarvis soch raha hai...")
 
         history.put(JSONObject().put("role", "user").put("content", userText))
-        while (history.length() > 20) history.remove(0)
+        trimHistory()
         saveHistory()
 
         when (provider) {
-            0 -> askClaude(userText, key)
-            1 -> askGemini(userText, key)
-            else -> askOpenRouter(userText, key)
+            0 -> askClaude(key)
+            1 -> askGemini(key)
+            else -> askOpenRouter(key)
         }
     }
 
     private fun say(reply: String) {
         history.put(JSONObject().put("role", "assistant").put("content", reply))
-        while (history.length() > 20) history.remove(0)
+        trimHistory()
         saveHistory()
-        statusView.text = statusView.text.toString() + "\n\nJarvis: " + reply
+        appendStatus("\n\nJarvis: " + reply)
         tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
     }
 
     private fun showError(msg: String) {
         if (history.length() > 0) history.remove(history.length() - 1)
         saveHistory()
-        statusView.text = statusView.text.toString() + "\n\n$msg"
+        appendStatus("\n\n$msg")
+    }
+
+    /** Shared request runner: friendly errors, timeouts and safe UI updates for every provider. */
+    private fun enqueue(request: Request, extract: (JSONObject) -> String) {
+        AiHttp.client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    showError(
+                        if (e is SocketTimeoutException) "Provider ne bahut der lagayi (timeout). Dobara try karo."
+                        else "Network error: ${e.message}"
+                    )
+                }
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                val code = response.code
+                val raw = response.use { it.body?.string() ?: "" }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (code !in 200..299) {
+                        showError(AiHttp.describeError(code))
+                        return@runOnUiThread
+                    }
+                    try {
+                        say(extract(JSONObject(raw)))
+                    } catch (e: Exception) {
+                        showError("Jawab padhne mein dikkat: ${e.message}")
+                    }
+                }
+            }
+        })
     }
 
     // ---------- Claude ----------
-    private fun askClaude(userText: String, key: String) {
+    private fun askClaude(key: String) {
         val body = JSONObject()
-            .put("model", "claude-opus-5-5")
+            .put("model", AiHttp.CLAUDE_MODEL)
             .put("max_tokens", 400)
             .put("system", systemPrompt())
             .put("messages", JSONArray(history.toString()))
@@ -717,26 +787,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .addHeader("content-type", "application/json")
             .post(body)
             .build()
-
-        client.newCall(request).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                runOnUiThread { showError("Network error: ${e.message}") }
-            }
-            override fun onResponse(call: Call, response: Response) {
-                val raw = response.body?.string() ?: ""
-                runOnUiThread {
-                    if (!response.isSuccessful) { showError("Error ${response.code}: ${raw.take(300)}"); return@runOnUiThread }
-                    try {
-                        val reply = JSONObject(raw).getJSONArray("content").getJSONObject(0).getString("text")
-                        say(reply)
-                    } catch (e: Exception) { showError("Jawab padhne mein dikkat: ${e.message}") }
-                }
-            }
-        })
+        enqueue(request) { it.getJSONArray("content").getJSONObject(0).getString("text") }
     }
 
     // ---------- Gemini ----------
-    private fun askGemini(userText: String, key: String) {
+    private fun askGemini(key: String) {
         val contents = JSONArray()
         contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", systemPrompt()))))
         contents.put(JSONObject().put("role", "model").put("parts", JSONArray().put(JSONObject().put("text", "Theek hai Boss."))))
@@ -749,39 +804,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val body = JSONObject().put("contents", contents)
             .toString().toRequestBody("application/json".toMediaType())
 
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=$key"
-        val request = Request.Builder().url(url)
+        // The key goes in a header, not the URL, so it never lands in logs or proxies.
+        val request = Request.Builder().url(AiHttp.GEMINI_URL)
+            .addHeader("x-goog-api-key", key)
             .addHeader("content-type", "application/json")
             .post(body).build()
-
-        client.newCall(request).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                runOnUiThread { showError("Network error: ${e.message}") }
-            }
-            override fun onResponse(call: Call, response: Response) {
-                val raw = response.body?.string() ?: ""
-                runOnUiThread {
-                    if (!response.isSuccessful) { showError("Error ${response.code}: ${raw.take(300)}"); return@runOnUiThread }
-                    try {
-                        val reply = JSONObject(raw)
-                            .getJSONArray("candidates").getJSONObject(0)
-                            .getJSONObject("content").getJSONArray("parts")
-                            .getJSONObject(0).getString("text")
-                        say(reply)
-                    } catch (e: Exception) { showError("Jawab padhne mein dikkat: ${e.message}") }
-                }
-            }
-        })
+        enqueue(request) {
+            it.getJSONArray("candidates").getJSONObject(0)
+                .getJSONObject("content").getJSONArray("parts")
+                .getJSONObject(0).getString("text")
+        }
     }
 
     // ---------- OpenRouter (Qwen / GPT / koi bhi) ----------
-    private fun askOpenRouter(userText: String, key: String) {
+    private fun askOpenRouter(key: String) {
         val messages = JSONArray()
         messages.put(JSONObject().put("role", "system").put("content", systemPrompt()))
         for (i in 0 until history.length()) messages.put(history.getJSONObject(i))
 
         val body = JSONObject()
-            .put("model", "qwen/qwen3.6-plus-preview:free")
+            .put("model", AiHttp.OPENROUTER_MODEL)
             .put("messages", messages)
             .toString().toRequestBody("application/json".toMediaType())
 
@@ -790,24 +832,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .addHeader("Authorization", "Bearer $key")
             .addHeader("content-type", "application/json")
             .post(body).build()
-
-        client.newCall(request).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                runOnUiThread { showError("Network error: ${e.message}") }
-            }
-            override fun onResponse(call: Call, response: Response) {
-                val raw = response.body?.string() ?: ""
-                runOnUiThread {
-                    if (!response.isSuccessful) { showError("Error ${response.code}: ${raw.take(300)}"); return@runOnUiThread }
-                    try {
-                        val reply = JSONObject(raw)
-                            .getJSONArray("choices").getJSONObject(0)
-                            .getJSONObject("message").getString("content")
-                        say(reply)
-                    } catch (e: Exception) { showError("Jawab padhne mein dikkat: ${e.message}") }
-                }
-            }
-        })
+        enqueue(request) {
+            it.getJSONArray("choices").getJSONObject(0)
+                .getJSONObject("message").getString("content")
+        }
     }
 
     private fun applyTtsLanguage() {
@@ -828,6 +856,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        AiHttp.client.dispatcher.cancelAll()
         recognizer?.destroy()
         tts?.shutdown()
         super.onDestroy()
