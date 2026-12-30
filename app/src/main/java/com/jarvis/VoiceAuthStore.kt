@@ -61,8 +61,7 @@ object VoiceAuthStore {
         )
         if (state.lockedUntil > now) return VoiceAuthPolicy.Result.LOCKED_OUT
 
-        val candidate = AppLockPolicy.hashSecret(VoiceAuthPolicy.normalize(spoken), salt)
-        return if (candidate.isNotEmpty() && AppLockPolicy.verify(
+        return if (AppLockPolicy.verify(
                 VoiceAuthPolicy.normalize(spoken), salt, hash
             )
         ) {
@@ -89,10 +88,6 @@ object VoiceAuthStore {
         prefs(context).getLong(KEY_SESSION_AT, 0L),
         System.currentTimeMillis()
     )
-
-    fun grantSession(context: Context) {
-        prefs(context).edit().putLong(KEY_SESSION_AT, System.currentTimeMillis()).apply()
-    }
 
     fun clearSession(context: Context) {
         prefs(context).edit().putLong(KEY_SESSION_AT, 0L).apply()
