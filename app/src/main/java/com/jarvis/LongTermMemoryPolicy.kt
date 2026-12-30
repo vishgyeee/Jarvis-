@@ -4,10 +4,34 @@ package com.jarvis
 object LongTermMemoryPolicy {
     const val MAX_ITEMS = 100
     const val MAX_FACT_LENGTH = 240
+    const val MAX_PROMPT_FACTS = 20
+    const val MAX_PROMPT_CHARS = 2_400
     val RETENTION_LIMITS = listOf(25, 50, 100)
 
     fun cleanFact(fact: String): String =
-        fact.replace(Regex("\\s+"), " ").trim().take(MAX_FACT_LENGTH)
+        fact.replace(Regex("[\\u0000-\\u001F\\u007F]"), " ")
+            .replace(Regex("\\s+"), " ").trim().take(MAX_FACT_LENGTH)
+
+    /**
+     * Builds a small, deterministic context slice for cloud prompts.
+     * Facts remain reference data; this function only bounds and normalizes their size.
+     */
+    fun promptFacts(facts: List<String>, maxItems: Int = MAX_PROMPT_FACTS): List<String> {
+        val itemLimit = maxItems.coerceIn(0, MAX_PROMPT_FACTS)
+        val selected = trimToLimit(facts, itemLimit)
+        val result = ArrayList<String>(selected.size)
+        var used = 0
+        for (fact in selected) {
+            val remaining = MAX_PROMPT_CHARS - used
+            if (remaining <= 0) break
+            val bounded = fact.take(minOf(MAX_FACT_LENGTH, remaining))
+            if (bounded.isNotBlank()) {
+                result.add(bounded)
+                used += bounded.length
+            }
+        }
+        return result
+    }
 
     fun normalizeLimit(limit: Int): Int =
         RETENTION_LIMITS.firstOrNull { it == limit } ?: MAX_ITEMS
