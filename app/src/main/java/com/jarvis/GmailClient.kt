@@ -143,13 +143,17 @@ object GmailClient {
     }
 
     /**
-     * Sends one plain-text mail. The caller must already have a consumed one-time approval; this
-     * method itself refuses to send while the kill switch is on or consent is missing.
+     * Sends one plain-text mail only after consuming a one-time approval bound to this exact
+     * recipient, subject and body. The caller issues the token after the final review screen.
      */
-    fun send(context: Context, to: String, subject: String, body: String): String {
+    fun send(context: Context, to: String, subject: String, body: String, approvalToken: String): String {
         if (SafetyCenter.isKillSwitchActive(context)) throw GmailException("Emergency stop active hai.")
         if (!GmailParser.isProbablyEmail(to)) throw GmailException("Email address theek nahi hai.")
         if (body.isBlank()) throw GmailException("Mail ka body khaali hai.")
+        val approvalAction = GmailPolicy.sendApprovalAction(to, subject, body)
+        if (!SafetyCenter.consumeOneTimeApproval(context, approvalAction, approvalToken)) {
+            throw GmailException("Mail approval missing, expired or does not match this message.")
+        }
         val raw = GmailParser.encodeForGmail(to, subject, body)
         val payload = JSONObject().put("raw", raw).toString()
         val response = authorized(context, "POST", GmailPolicy.sendUrl(), payload)

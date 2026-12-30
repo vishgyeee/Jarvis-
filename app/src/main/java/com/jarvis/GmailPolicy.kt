@@ -99,6 +99,14 @@ object GmailPolicy {
         return Redirect(RedirectResult.CODE, code = code, state = state)
     }
 
+    /** Binds a one-time send approval to the exact recipient, subject and body. */
+    fun sendApprovalAction(to: String, subject: String, body: String): String {
+        val material = "${to.length}:$to${subject.length}:$subject${body.length}:$body"
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(material.toByteArray(Charsets.UTF_8))
+        return "send_email_gmail:" + GmailParser.base64UrlEncode(digest)
+    }
+
     /** S256 PKCE challenge: base64url(SHA-256(verifier)), no padding. */
     fun codeChallenge(verifier: String): String {
         val digest = java.security.MessageDigest.getInstance("SHA-256")

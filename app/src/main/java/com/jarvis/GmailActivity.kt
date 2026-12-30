@@ -301,7 +301,8 @@ class GmailActivity : Activity() {
                     JarvisUi.toast(context, "Bhejna block ho gaya (safety setting badal gayi).")
                     return@setPositiveButton
                 }
-                val token = SafetyCenter.issueOneTimeApproval(context, "send_email_gmail", true)
+                val approvalAction = GmailPolicy.sendApprovalAction(to, subject, body)
+                val token = SafetyCenter.issueOneTimeApproval(context, approvalAction, true)
                 if (token == null) {
                     JarvisUi.toast(context, "Approval token nahi mila — mail nahi bheja.")
                     return@setPositiveButton
