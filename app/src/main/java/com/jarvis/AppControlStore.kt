@@ -25,6 +25,20 @@ object AppControlStore {
         SafetyCenter.record(context, "APP_CONTROL_UPDATED")
     }
 
+    /** Switches from allow-all to a bounded explicit list in one preference write. */
+    fun setSelectedPackages(context: Context, packages: Set<String>) {
+        val selected = packages.map { it.trim().lowercase() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(AppControlPolicy.MAX_ALLOWED)
+            .toSet()
+        prefs(context).edit()
+            .putBoolean(KEY_ALLOW_ALL, false)
+            .putString(KEY_ALLOWED, AppControlPolicy.serializeAllowed(selected))
+            .apply()
+        SafetyCenter.record(context, "APP_CONTROL_SELECTED_ONLY")
+    }
+
     fun isControlAllowed(context: Context, packageName: String): Boolean =
         AppControlPolicy.canControl(packageName, allowed(context), allowAll(context))
 
