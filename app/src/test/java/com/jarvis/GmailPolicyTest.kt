@@ -9,6 +9,16 @@ import org.junit.Test
 class GmailPolicyTest {
     private val clientId = "1234567890-abcdefghijklmnop.apps.googleusercontent.com"
 
+    @Test fun sendApprovalActionBindsTheExactMailPayload() {
+        val action = GmailPolicy.sendApprovalAction("a@example.com", "Subject", "Body")
+        assertTrue(action.startsWith("send_email_gmail:"))
+        assertEquals(SafetyCenter.Decision.REQUIRE_APPROVAL, SafetyCenter.classifyAction(action))
+        assertEquals(action, GmailPolicy.sendApprovalAction("a@example.com", "Subject", "Body"))
+        assertFalse(action == GmailPolicy.sendApprovalAction("b@example.com", "Subject", "Body"))
+        assertFalse(action == GmailPolicy.sendApprovalAction("a@example.com", "Changed", "Body"))
+        assertFalse(action == GmailPolicy.sendApprovalAction("a@example.com", "Subject", "Changed"))
+    }
+
     @Test fun clientIdMustLookLikeAGoogleClientId() {
         assertTrue(GmailPolicy.isValidClientId(clientId))
         assertTrue(GmailPolicy.isValidClientId("  " + clientId + "  "))
