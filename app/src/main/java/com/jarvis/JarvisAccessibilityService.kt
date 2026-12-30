@@ -82,15 +82,21 @@ class JarvisAccessibilityService : AccessibilityService() {
     fun showRecents() = performGlobalAction(GLOBAL_ACTION_RECENTS)
 
     /** All screen access is scoped to the user's per-app allow-list. */
-    private fun allowedRoot(): AccessibilityNodeInfo? {
+    private fun allowedRoot(expectedPackage: String? = null): AccessibilityNodeInfo? {
         val root = rootInActiveWindow ?: return null
         val activePackage = root.packageName?.toString().orEmpty()
-        if (activePackage.isBlank() || !AppControlStore.isControlAllowed(this, activePackage)) {
+        if (activePackage.isBlank() ||
+            (expectedPackage != null && activePackage != expectedPackage) ||
+            !AppControlStore.isControlAllowed(this, activePackage)) {
             SafetyCenter.record(this, "ACCESSIBILITY_APP_BLOCKED")
             return null
         }
         return root
     }
+
+    /** Returns the currently active package only when it is in the user's app allow-list. */
+    fun activeAllowedPackage(): String? =
+        allowedRoot()?.packageName?.toString()?.takeIf { it.isNotBlank() }
 
     fun scroll(down: Boolean): Boolean {
         val root = allowedRoot() ?: return false
@@ -140,10 +146,10 @@ class JarvisAccessibilityService : AccessibilityService() {
         }
     }
 
-    fun tapByText(target: String): Boolean {
+    fun tapByText(target: String, expectedPackage: String? = null): Boolean {
         val clean = target.trim().take(120)
         if (clean.isBlank()) return false
-        val root = allowedRoot() ?: return false
+        val root = allowedRoot(expectedPackage) ?: return false
         val node = findByText(root, normalize(clean), 0, intArrayOf(0)) ?: return false
         var clickable: AccessibilityNodeInfo? = node
         var depth = 0
@@ -156,6 +162,23 @@ class JarvisAccessibilityService : AccessibilityService() {
         return performed
     }
 
+    /** Performs an exact-label long press only inside an app explicitly allowed by AppControlStore. */
+    fun longPressByText(target: String, expectedPackage: String? = null): Boolean {
+        val clean = target.trim().take(120)
+        if (clean.isBlank()) return false
+        val root = allowedRoot(expectedPackage) ?: return false
+        val node = findByText(root, normalize(clean), 0, intArrayOf(0)) ?: return false
+        var actionTarget: AccessibilityNodeInfo? = node
+        var depth = 0
+        while (actionTarget != null && !actionTarget.isLongClickable && depth++ < 16) {
+            actionTarget = actionTarget.parent
+        }
+        val longClickable = actionTarget?.takeIf { it.isLongClickable } ?: return false
+        val performed = longClickable.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
+        SafetyCenter.record(this, if (performed) "ACCESSIBILITY_LONG_PRESS_PERFORMED" else "ACCESSIBILITY_LONG_PRESS_FAILED")
+        return performed
+    }
+
     private fun normalize(value: String): String =
         value.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").trim()
 
@@ -165,16 +188,33 @@ class JarvisAccessibilityService : AccessibilityService() {
         depth: Int,
         visited: IntArray
     ): AccessibilityNodeInfo? {
-        if (depth > 24 || visited[0]++ > 500) return null
+        val match = arrayOfNulls<AccessibilityNodeInfo>(1)
+        val count = intArrayOf(0)
+        collectExactMatches(node, target, depth, visited, match, count)
+        // Ambiguous labels are rejected rather than tapping/holding the first matching control.
+        return match[0].takeIf { count[0] == 1 }
+    }
+
+    private fun collectExactMatches(
+        node: AccessibilityNodeInfo,
+        target: String,
+        depth: Int,
+        visited: IntArray,
+        match: Array<AccessibilityNodeInfo?>,
+        count: IntArray
+    ) {
+        if (depth > 24 || visited[0]++ > 500 || count[0] > 1) return
         val text = node.text?.toString()?.let(::normalize)
         val desc = node.contentDescription?.toString()?.let(::normalize)
-        // Exact label matching prevents a short command from matching a different control.
-        if (text == target || desc == target) return node
-        for (i in 0 until node.childCount) {
-            val child = node.getChild(i) ?: continue
-            val found = findByText(child, target, depth + 1, visited)
-            if (found != null) return found
+        if (text == target || desc == target) {
+            count[0]++
+            if (count[0] == 1) match[0] = node
+            if (count[0] > 1) return
         }
-        return null
+        for (i in 0 until node.childCount) {
+            if (count[0] > 1) return
+            val child = node.getChild(i) ?: continue
+            collectExactMatches(child, target, depth + 1, visited, match, count)
+        }
     }
 }

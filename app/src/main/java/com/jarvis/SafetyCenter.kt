@@ -70,7 +70,7 @@ object SafetyCenter {
             "install_app", "uninstall_app", "execute_shell", "remote_access",
             "github_merge", "publish_release", "purchase", "pay", "transfer_funds",
             "trade", "unlock_door", "control_vehicle", "factory_reset",
-            "accessibility_tap"
+            "accessibility_tap", "accessibility_long_press"
         )
         return protectedActions.any { normalized == it || normalized.startsWith("${it}_") }
     }
