@@ -143,8 +143,8 @@ object GmailClient {
     }
 
     /**
-     * Sends one plain-text mail. The caller must already have a consumed one-time approval; this
-     * method itself refuses to send while the kill switch is on or consent is missing.
+     * Sends one plain-text mail only after consuming a one-time approval bound to this exact
+     * recipient, subject and body. The caller issues the token after the final review screen.
      */
     fun send(context: Context, to: String, subject: String, body: String, approvalToken: String): String {
         if (SafetyCenter.isKillSwitchActive(context)) throw GmailException("Emergency stop active hai.")
