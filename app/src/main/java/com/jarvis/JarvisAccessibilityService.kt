@@ -156,6 +156,23 @@ class JarvisAccessibilityService : AccessibilityService() {
         return performed
     }
 
+    /** Performs an exact-label long press only inside an app explicitly allowed by AppControlStore. */
+    fun longPressByText(target: String): Boolean {
+        val clean = target.trim().take(120)
+        if (clean.isBlank()) return false
+        val root = allowedRoot() ?: return false
+        val node = findByText(root, normalize(clean), 0, intArrayOf(0)) ?: return false
+        var actionTarget: AccessibilityNodeInfo? = node
+        var depth = 0
+        while (actionTarget != null && !actionTarget.isLongClickable && depth++ < 16) {
+            actionTarget = actionTarget.parent
+        }
+        val longClickable = actionTarget?.takeIf { it.isLongClickable } ?: return false
+        val performed = longClickable.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
+        SafetyCenter.record(this, if (performed) "ACCESSIBILITY_LONG_PRESS_PERFORMED" else "ACCESSIBILITY_LONG_PRESS_FAILED")
+        return performed
+    }
+
     private fun normalize(value: String): String =
         value.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").trim()
 
