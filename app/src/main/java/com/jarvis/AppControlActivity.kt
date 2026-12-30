@@ -136,6 +136,7 @@ class AppControlActivity : Activity() {
                             .map { it.packageName }.toSet()
                         val next = if (checked) selected else selected - app.packageName
                         AppControlStore.setSelectedPackages(context, next)
+                        allowAllCheck.isChecked = false
                     } else {
                         AppControlStore.setAllowed(context, app.packageName, checked)
                     }
