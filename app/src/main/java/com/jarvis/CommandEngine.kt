@@ -204,6 +204,19 @@ class CommandEngine(
                     val ok = JarvisAccessibilityService.instance?.showRecents() == true
                     say(if (ok) "Recent apps khol diye." else "Recent apps nahi khule. Accessibility service check karo.")
                 }
+                has(t, "swipe") -> {
+                    val direction = when {
+                        has(t, "left") -> "left"
+                        has(t, "right") -> "right"
+                        has(t, "upar", "up") -> "up"
+                        has(t, "neeche", "down") -> "down"
+                        else -> ""
+                    }
+                    val svc = JarvisAccessibilityService.instance
+                    if (svc == null) { accessibilityOffMessage(); return true }
+                    if (direction.isBlank()) say("Swipe ki direction bolo: left, right, up ya down.")
+                    else say(if (svc.swipe(direction)) "Swipe $direction kar diya." else "Swipe nahi ho paya. Is app ka control allow hai ya nahi check karo.")
+                }
                 has(t, "scroll") -> {
                     val svc = JarvisAccessibilityService.instance
                     if (svc == null) { accessibilityOffMessage(); return true }
