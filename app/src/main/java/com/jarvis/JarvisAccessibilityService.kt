@@ -188,16 +188,33 @@ class JarvisAccessibilityService : AccessibilityService() {
         depth: Int,
         visited: IntArray
     ): AccessibilityNodeInfo? {
-        if (depth > 24 || visited[0]++ > 500) return null
+        val match = arrayOfNulls<AccessibilityNodeInfo>(1)
+        val count = intArrayOf(0)
+        collectExactMatches(node, target, depth, visited, match, count)
+        // Ambiguous labels are rejected rather than tapping/holding the first matching control.
+        return match[0].takeIf { count[0] == 1 }
+    }
+
+    private fun collectExactMatches(
+        node: AccessibilityNodeInfo,
+        target: String,
+        depth: Int,
+        visited: IntArray,
+        match: Array<AccessibilityNodeInfo?>,
+        count: IntArray
+    ) {
+        if (depth > 24 || visited[0]++ > 500 || count[0] > 1) return
         val text = node.text?.toString()?.let(::normalize)
         val desc = node.contentDescription?.toString()?.let(::normalize)
-        // Exact label matching prevents a short command from matching a different control.
-        if (text == target || desc == target) return node
-        for (i in 0 until node.childCount) {
-            val child = node.getChild(i) ?: continue
-            val found = findByText(child, target, depth + 1, visited)
-            if (found != null) return found
+        if (text == target || desc == target) {
+            count[0]++
+            if (count[0] == 1) match[0] = node
+            if (count[0] > 1) return
         }
-        return null
+        for (i in 0 until node.childCount) {
+            if (count[0] > 1) return
+            val child = node.getChild(i) ?: continue
+            collectExactMatches(child, target, depth + 1, visited, match, count)
+        }
     }
 }
