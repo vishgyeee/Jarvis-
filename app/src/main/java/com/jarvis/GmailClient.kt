@@ -148,11 +148,12 @@ object GmailClient {
      */
     fun send(context: Context, to: String, subject: String, body: String, approvalToken: String): String {
         if (SafetyCenter.isKillSwitchActive(context)) throw GmailException("Emergency stop active hai.")
-        if (!SafetyCenter.consumeOneTimeApproval(context, "send_email_gmail", approvalToken)) {
-            throw GmailException("Mail approval missing, expired or already used.")
-        }
         if (!GmailParser.isProbablyEmail(to)) throw GmailException("Email address theek nahi hai.")
         if (body.isBlank()) throw GmailException("Mail ka body khaali hai.")
+        val approvalAction = GmailPolicy.sendApprovalAction(to, subject, body)
+        if (!SafetyCenter.consumeOneTimeApproval(context, approvalAction, approvalToken)) {
+            throw GmailException("Mail approval missing, expired or does not match this message.")
+        }
         val raw = GmailParser.encodeForGmail(to, subject, body)
         val payload = JSONObject().put("raw", raw).toString()
         val response = authorized(context, "POST", GmailPolicy.sendUrl(), payload)
