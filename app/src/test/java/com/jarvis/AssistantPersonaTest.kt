@@ -37,10 +37,15 @@ class AssistantPersonaTest {
     }
 
     @Test fun memoryPromptIsBoundedByItemAndCharacterBudgets() {
-        val facts = (1..40).map { "x".repeat(240) + it }
+        val facts = (1..40).map { "fact-$it-" + "x".repeat(230) }
         val selected = LongTermMemoryPolicy.promptFacts(facts)
-        assertEquals(20, selected.size)
+        assertTrue(selected.size <= LongTermMemoryPolicy.MAX_PROMPT_FACTS)
+        assertTrue(selected.isNotEmpty())
         assertTrue(selected.sumOf { it.length } <= LongTermMemoryPolicy.MAX_PROMPT_CHARS)
+        assertTrue(selected.any { it.startsWith("fact-40-") })
+        assertTrue(selected.any { it.startsWith("fact-31-") })
+        assertFalse(selected.any { it.startsWith("fact-30-") })
+        assertFalse(selected.any { it.startsWith("fact-20-") })
     }
 
     @Test fun memoryFactsAreNormalizedBeforePromptUse() {
