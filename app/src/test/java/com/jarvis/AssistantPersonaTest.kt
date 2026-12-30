@@ -1,5 +1,6 @@
 package com.jarvis
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,6 +34,28 @@ class AssistantPersonaTest {
         assertTrue(prompt.contains("\"fact 21\""))
         assertFalse(prompt.contains("\"fact 20\""))
         assertFalse(prompt.contains("\"fact 1\""))
+    }
+
+    @Test fun memoryPromptIsBoundedByItemAndCharacterBudgets() {
+        val facts = (1..40).map { "fact-$it-" + "x".repeat(230) }
+        val selected = LongTermMemoryPolicy.promptFacts(facts)
+        assertTrue(selected.size <= LongTermMemoryPolicy.MAX_PROMPT_FACTS)
+        assertTrue(selected.isNotEmpty())
+        assertTrue(selected.sumOf { it.length } <= LongTermMemoryPolicy.MAX_PROMPT_CHARS)
+        assertTrue(selected.any { it.startsWith("fact-40-") })
+        assertTrue(selected.any { it.startsWith("fact-31-") })
+        assertFalse(selected.any { it.startsWith("fact-30-") })
+        assertFalse(selected.any { it.startsWith("fact-20-") })
+    }
+
+    @Test fun memoryFactsAreNormalizedBeforePromptUse() {
+        val selected = LongTermMemoryPolicy.promptFacts(listOf("  first\nsecond  ", "  "))
+        assertEquals(listOf("first second"), selected)
+    }
+
+    @Test fun promptDoesNotIncludeFactsWhenNoFactsAreProvided() {
+        val prompt = AssistantPersona.compose(0, emptyList())
+        assertFalse(prompt.contains("Saved facts JSON"))
     }
 
     @Test fun personalityAndFeedbackAreInjected() {
