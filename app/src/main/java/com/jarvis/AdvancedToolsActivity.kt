@@ -922,7 +922,7 @@ class AdvancedToolsActivity : Activity() {
                     }
                     AlertDialog.Builder(this)
                         .setTitle("Confirm exact long-press")
-                        .setMessage("Jarvis will long-press only this visible label:\\n\\n" + clean + "\\n\\nLong-press can open menus or reveal extra actions. Continue only if you recognise this target.")
+                        .setMessage("Jarvis will long-press only this visible label:\n\n" + clean + "\n\nLong-press can open menus or reveal extra actions. Continue only if you recognise this target.")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Approve this long-press") { _, _ ->
                             val token = SafetyCenter.issueOneTimeApproval(this, exactAction, true)
