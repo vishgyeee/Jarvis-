@@ -301,16 +301,15 @@ class GmailActivity : Activity() {
                     JarvisUi.toast(context, "Bhejna block ho gaya (safety setting badal gayi).")
                     return@setPositiveButton
                 }
-                val token = SafetyCenter.issueOneTimeApproval(context, "send_email_gmail", true)
-                if (token == null ||
-                    !SafetyCenter.consumeOneTimeApproval(context, "send_email_gmail", token)
-                ) {
+                val approvalAction = GmailPolicy.sendApprovalAction(to, subject, body)
+                val token = SafetyCenter.issueOneTimeApproval(context, approvalAction, true)
+                if (token == null) {
                     JarvisUi.toast(context, "Approval token nahi mila — mail nahi bheja.")
                     return@setPositiveButton
                 }
                 runBusy("Mail ja raha hai…") {
                     try {
-                        GmailClient.send(context, to, subject, body)
+                        GmailClient.send(context, to, subject, body, token)
                         runOnUiThread {
                             busy = false
                             JarvisUi.toast(context, "Mail bhej diya.")
