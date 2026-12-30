@@ -3,6 +3,9 @@ package com.jarvis
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
+import androidx.core.content.FileProvider
+import java.io.File
 import android.os.Bundle
 import android.provider.MediaStore
 import android.widget.TextView
@@ -28,6 +31,7 @@ class CameraTextActivity : Activity() {
 
     private enum class ScanMode { TEXT, OBJECTS }
     private var scanMode = ScanMode.TEXT
+    private var pendingCameraUri: Uri? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,7 +83,20 @@ class CameraTextActivity : Activity() {
             JarvisUi.toast(this, "Camera app available nahi hai.")
             return
         }
-        startActivityForResult(intent, REQUEST_CAMERA)
+        try {
+            val captureDir = File(cacheDir, "camera-captures").apply { mkdirs() }
+            val outputFile = File.createTempFile("jarvis_capture_", ".jpg", captureDir)
+            val outputUri = FileProvider.getUriForFile(
+                this, "$packageName.fileprovider", outputFile
+            )
+            pendingCameraUri = outputUri
+            intent.putExtra(MediaStore.EXTRA_OUTPUT, outputUri)
+            intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivityForResult(intent, REQUEST_CAMERA)
+        } catch (_: Exception) {
+            pendingCameraUri = null
+            JarvisUi.toast(this, "Camera photo save nahi ho saki. Storage space check karo.")
+        }
     }
 
     @Deprecated("Uses the platform-compatible image picker and camera intent.")
@@ -96,11 +113,18 @@ class CameraTextActivity : Activity() {
                 }
             }
             REQUEST_CAMERA -> {
-                val bitmap = data?.extras?.get("data") as? Bitmap
-                if (bitmap == null) {
-                    resultView.text = "Camera se image nahi mili. Gallery se full image select karke try karo."
+                val uri = pendingCameraUri
+                pendingCameraUri = null
+                if (uri == null) {
+                    resultView.text = "Camera photo ka address nahi mila. Dobara try karo."
                 } else {
-                    process(InputImage.fromBitmap(bitmap, 0))
+                    try {
+                        process(InputImage.fromFilePath(this, uri))
+                    } catch (_: Exception) {
+                        resultView.text = "Camera photo open nahi ho saki. Dobara photo lo."
+                    } finally {
+                        try { contentResolver.delete(uri, null, null) } catch (_: Exception) { }
+                    }
                 }
             }
         }
