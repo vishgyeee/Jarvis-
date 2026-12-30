@@ -12,13 +12,11 @@ object LongTermMemoryPolicy {
         fact.replace(Regex("[\\u0000-\\u001F\\u007F]"), " ")
             .replace(Regex("\\s+"), " ").trim().take(MAX_FACT_LENGTH)
 
-    /**
-     * Builds a small, deterministic context slice for cloud prompts.
-     * Facts remain reference data; this function only bounds and normalizes their size.
-     */
+    /** Builds a small, deterministic context slice for cloud prompts. */
     fun promptFacts(facts: List<String>, maxItems: Int = MAX_PROMPT_FACTS): List<String> {
         val itemLimit = maxItems.coerceIn(0, MAX_PROMPT_FACTS)
-        val selected = trimToLimit(facts, itemLimit)
+        val selected = facts.map(::cleanFact).filter(String::isNotBlank)
+            .distinctBy { it.lowercase() }.takeLast(itemLimit)
         val result = ArrayList<String>(selected.size)
         var used = 0
         for (fact in selected) {
